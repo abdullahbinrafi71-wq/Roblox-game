@@ -1,6 +1,8 @@
 # Roblox-game - My Supermarket Empire
 
-A Roblox supermarket tycoon in **one Lua file**. You paste it once into Roblox Studio and the whole game appears: the bright cartoon map, four shop plots, shelves, stocking, shoppers who walk in and pay, tills, cash, staff, upgrades, zone unlocks, the chunky on-screen UI and the leaderboards.
+A Roblox supermarket tycoon in **one Lua file**. You paste it once into Roblox Studio and the whole game appears: the bright cartoon map, your own store, shelves, stocking, shoppers who walk in and pay, tills, cash, staff, upgrades, zone unlocks and the leaderboards.
+
+Every player gets their own private store on their own plot, so nobody else can see your shop or your claim pad.
 
 Everything is in one file on purpose: to change something, edit the file and paste it again. No second script, no LocalScript, nothing else to set up.
 
@@ -28,17 +30,17 @@ That is the whole setup. One script, one paste.
 
 ## How to play it
 
-- Walk into a free shop and stand on the orange **Claim this store** pad. Hold **E**. The sign above the door changes to your name. One store each.
+- You spawn in front of your own store. Stand on the small orange **Claim this store** pad at the door and hold **E**. The sign above the door changes to your name and the pad disappears.
 - Walk to a shelf, hold **E** to restock it. It costs Rs 20 to Rs 60 depending on the item.
 - Shoppers walk in, take an item, queue at a till and pay you. A green `+Rs` pops up.
-- The cards on the right show what each upgrade costs. Stand on the matching pad outside your door and hold **E** to buy it:
+- Upgrades are bought on the pads outside your door: stand on one and hold **E**. The pad shows its price:
   - **Price Upgrade** Rs 750, up to level 4: every item sells for more.
   - **Extra Till** Rs 1,500: another till, so more shoppers at once.
   - **Parking** Rs 2,500: a lot outside and more shoppers.
   - **Bakery** Rs 3,000: bread and cake, the two best items.
   - **Second Floor** Rs 5,000: two more shelves upstairs.
 - **Hire Cashier** Rs 500: the queue moves twice as fast. **Hire Stocker** Rs 800: the emptiest shelf refills itself every 8 seconds.
-- The board near the spawn lists the five richest owners and the best store on the server. The line at the bottom of the screen always shows who is richest.
+- The board beside your store lists the five richest owners and the best store on the server. The line at the bottom of the screen always shows who is richest.
 
 ## If something goes wrong
 
@@ -49,6 +51,10 @@ That is the whole setup. One script, one paste.
 - **Shoppers pass through a wall:** they are simple moving blocks, not real pathfinding. Harmless, and the first fix for a later version.
 - **Rs instead of the rupee sign** is on purpose: some Roblox fonts draw the rupee sign as an empty box.
 
+## What is on screen
+
+Only three things, kept small so they never cover the game: the cash counter and star rating at the top, the "The Richest is ... with Rs ..." line at the bottom, and green +Rs popups when a shopper pays. Everything else you do happens on the pads in the world.
+
 ## Changing things
 
 The top of the file has every number and colour in one place:
@@ -56,7 +62,7 @@ The top of the file has every number and colour in one place:
 - `START_CASH` - starting money (Rs 250).
 - `CASHIER_COST`, `STOCKER_COST`, `PRICE_COST`, `TILL_COST`, `PARKING_COST`, `BAKERY_COST`, `FLOOR_COST` - upgrade prices.
 - `ITEMS` - each product's name, price, shelf size and restock cost.
-- `PLOT_COUNT`, `PLOT_SPACING` - how many shops and how far apart.
+- `SLOT_SPACING` - how far apart players' private plots are.
 - `COL` and `SHELF_COLORS` - every colour in the map and the UI.
 
 Change a value, paste the whole file again, done.
