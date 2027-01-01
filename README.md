@@ -46,8 +46,8 @@ That is the whole setup. One script, one paste.
 - The board beside your store lists the five richest owners and the best store on the server.
 - The store has real glass windows on the front and both sides, framed so they read as windows, and the ceiling panels are real lights (PointLights) that light the room, so it stays readable in dark settings.
 - About one shopper in ten is a VIP: gold clothes, a glowing crown and a VIP tag, and they pay triple for the same item (a $10 sale pays $30). The sale popup shows "+$30 VIP!" so it is easy to spot.
-- Customers, staff and cafe guests are proper blocky Roblox characters: head with a face and hair (three hair styles), torso, two arms and two legs, different shirt and trouser colours per person, and a walk animation (arms and legs swing, head bobs) plus an idle sway and a seated pose.
-- Inside there is a cafe corner too: four wooden tables with checkered cloths, chairs with red cushions, plates, cutlery, cups, and customers sitting at them, plus a display table with goods and plants.
+- Customers and staff are proper blocky Roblox characters: head with a face and hair (three hair styles), torso, two arms and two legs, different shirt and trouser colours per person, and a walk animation (arms and legs swing, head bobs) plus an idle sway.
+- Inside there is a supermarket display table stacked with goods, and plants by the door. Shoppers walk the aisles and queue at the counter.
 - Outside: vivid grass, sand, a concrete pavement and path with kerbs, layered trees and four palm trees, hedges, a white two-rail fence, a street lamp and a SUPERMARKET EMPIRE plot sign, under a bright sky with a saturation boost. The purchase circles sit flush with the floor and never block you, so you can walk straight in.
 - Your store is saved: shelves, tills, cashier, stocker, price level, parking, bakery, second floor and your cash all come back the next time you join. A brand new player starts with an empty store. The line at the bottom of the screen always shows who is richest.
 
