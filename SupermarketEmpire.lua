@@ -680,60 +680,7 @@ local function buildPlot(slot)
 	-- the paying counter is part of the store, always there, on the left wall
 	buildTill(plot, -24, 8)
 
-	-- the cafe corner: wooden tables, chairs, plates, and people sitting at them
-	local function cafeTable(tx, tz, seed)
-		local top = part(model, "CafeTable", Vector3.new(8, 0.3, 6), CFrame.new(originX + tx, 2.6, tz), Color3.fromRGB(196, 128, 74))
-		top.Material = Enum.Material.Wood
-		for cx = 0, 3 do
-			for cz = 0, 2 do
-				if (cx + cz) % 2 == 0 then
-					part(model, "Cloth", Vector3.new(2, 0.06, 2), CFrame.new(originX + tx - 3 + cx * 2, 2.77, tz - 2 + cz * 2), Color3.fromRGB(255, 255, 255), { canCollide = false })
-				end
-			end
-		end
-		for _, lx in ipairs({ -3.4, 3.4 }) do
-			for _, lz in ipairs({ -2.4, 2.4 }) do
-				part(model, "TableLeg", Vector3.new(0.4, 2.4, 0.4), CFrame.new(originX + tx + lx, 1.2, tz + lz), Color3.fromRGB(150, 96, 54))
-			end
-		end
-		local seats = { { -2.6, -3.4, 0 }, { 2.6, -3.4, 0 }, { -2.6, 3.4, 0 }, { 2.6, 3.4, 0 } }
-		for index, seat in ipairs(seats) do
-			local sx = originX + tx + seat[1]
-			local sz = tz + seat[2]
-			part(model, "Chair", Vector3.new(2, 0.3, 2), CFrame.new(sx, 1.7, sz), Color3.fromRGB(170, 110, 62))
-			part(model, "Cushion", Vector3.new(1.8, 0.2, 1.8), CFrame.new(sx, 1.9, sz), Color3.fromRGB(226, 85, 75), { canCollide = false })
-			part(model, "ChairBack", Vector3.new(2, 2.2, 0.3), CFrame.new(sx, 2.8, sz + ((seat[2] > 0) and 0.9 or -0.9)), Color3.fromRGB(170, 110, 62))
-			for _, lx in ipairs({ -0.8, 0.8 }) do
-				for _, lz in ipairs({ -0.8, 0.8 }) do
-					part(model, "ChairLeg", Vector3.new(0.25, 1.6, 0.25), CFrame.new(sx + lx, 0.8, sz + lz), Color3.fromRGB(140, 88, 48))
-				end
-			end
-			-- plate, cutlery and a cup on the table in front of the seat
-			local px = originX + tx + seat[1] * 0.55
-			local pz = tz + seat[2] * 0.55
-			local plate = part(model, "Plate", Vector3.new(0.12, 1.8, 1.8), CFrame.new(px, 2.85, pz) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(255, 255, 255), { canCollide = false })
-			plate.Shape = Enum.PartType.Cylinder
-			part(model, "Fork", Vector3.new(0.08, 0.9, 0.16), CFrame.new(px - 1.2, 2.9, pz), Color3.fromRGB(206, 210, 218), { canCollide = false })
-			part(model, "Knife", Vector3.new(0.08, 0.9, 0.16), CFrame.new(px + 1.2, 2.9, pz), Color3.fromRGB(206, 210, 218), { canCollide = false })
-			local cup = part(model, "Cup", Vector3.new(0.9, 0.7, 0.9), CFrame.new(px + 0.9, 3.1, pz - 1.3), Color3.fromRGB(255, 255, 255), { canCollide = false })
-			cup.Shape = Enum.PartType.Cylinder
-			cup.CFrame = CFrame.new(px + 0.9, 3.1, pz - 1.3) * CFrame.Angles(0, 0, math.pi / 2)
-			-- a customer sitting there on two of the four chairs
-			if (index + seed) % 2 == 1 then
-				buildCharacter(model, CFrame.new(sx, 2.95, sz) * CFrame.Angles(0, (seat[2] > 0) and math.pi or 0, 0), {
-					name = "Guest",
-					seated = true,
-				})
-			end
-		end
-	end
-
-	local CAFE = { { 6, -10, 1 }, { 17, -10, 2 }, { 6, -2, 3 }, { 17, -2, 4 } }
-	for _, spot in ipairs(CAFE) do
-		cafeTable(spot[1], spot[2], spot[3])
-	end
-
-	-- a display table with goods on the left
+	-- a supermarket display table with goods on it
 	part(model, "Table", Vector3.new(8, 1.2, 4), CFrame.new(originX - 8, 1.6, -2), Color3.fromRGB(214, 176, 128))
 	part(model, "TableTop", Vector3.new(8.4, 0.3, 4.4), CFrame.new(originX - 8, 2.35, -2), Color3.fromRGB(255, 240, 220), { canCollide = false })
 	for i = 1, 6 do
