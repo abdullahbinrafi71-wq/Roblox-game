@@ -370,6 +370,8 @@ local function buildTill(plot, x, z)
 	part(plot.model, "RegisterScreen", Vector3.new(2.0, 0.14, 1.4), CFrame.new(ox + x + 3.2, 6.45, z), Color3.fromRGB(57, 224, 143), { canCollide = false })
 	part(plot.model, "TillAccent", Vector3.new(1.1, 0.5, 0.7), CFrame.new(ox + x - 3.4, 5.55, z), COL.awning, { canCollide = false })
 	counter:SetAttribute("QueueZ", z)
+	-- the serving gap behind the counter, marked on the floor
+	part(plot.model, "ServeSpot", Vector3.new(8, 0.08, 5), CFrame.new(ox + x, 1.05, z - 4.5), Color3.fromRGB(47, 191, 113), { canCollide = false })
 	plot.tills[#plot.tills + 1] = { part = counter, z = z, queue = {} }
 	return counter
 end
@@ -1387,7 +1389,7 @@ buy = function(plot, player, kind, free, silent)
 		end
 		plot.hasCashier = true
 		plot.extras = plot.extras + 1
-		makeStaff(plot, -24, 6.2, Color3.fromRGB(34, 48, 74), "CashierFigure")
+		makeStaff(plot, -28.5, 6.2, Color3.fromRGB(34, 48, 74), "CashierFigure")
 		bought("Cashier hired - the line moves faster")
 	elseif kind == "Stocker" then
 		if plot.hasStocker then
@@ -1612,13 +1614,13 @@ local function serve(plot, model)
 	-- the customer waits at the counter: money only changes hands when the owner
 	-- is standing at that counter. Nobody there, nobody pays.
 	local owner = Players:GetPlayerByUserId(plot.owner)
-	local counterSpot = Vector3.new(till.part.Position.X, 3, till.part.Position.Z + 4)
+	local counterSpot = Vector3.new(till.part.Position.X, 3, till.part.Position.Z - 4.5)
 	local paid = false
 	local waited = 0
 	while model.Parent and waited < 25 do
 		local character = owner and owner.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if root and (root.Position - counterSpot).Magnitude < 11 then
+		if root and (root.Position - counterSpot).Magnitude < 7.5 then
 			paid = true
 			break
 		end
@@ -1931,7 +1933,7 @@ local function refreshBoard()
 			local STEPS = {
 				"Step on the orange Claim circle at the door",
 				"Step on the Shelf circle - the first shelf is free",
-				"Stand at the counter: shoppers pay you there",
+				"Stand behind the counter: shoppers pay you there",
 				"Shelf empty? Step on Order stock, carry the box to it",
 			}
 			if step == 0 then
