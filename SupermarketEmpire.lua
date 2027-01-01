@@ -349,14 +349,30 @@ end
 
 local function buildPad(plot, kind, label, cost, x, z, color, padSize)
 	local ox = plot.originX
-	local width = padSize or 9
+	local width = padSize or 6
 	local pad = part(plot.model, label .. "Pad", Vector3.new(width, 0.4, width), CFrame.new(ox + x, 1.2, z), color)
 	pad:SetAttribute("Kind", kind)
 	pad:SetAttribute("Cost", cost)
-	local text = billboard(pad, UDim2.fromOffset(padSize and 190 or 260, padSize and 64 or 84), Vector3.new(0, padSize and 2.4 or 3, 0))
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(150, 34)
+	gui.StudsOffset = Vector3.new(0, 2.6, 0)
+	gui.MaxDistance = 70
+	gui.Adornee = pad
+	gui.Parent = pad
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundColor3 = Color3.fromRGB(16, 24, 40)
+	text.BackgroundTransparency = 0.15
+	text.TextColor3 = Color3.fromRGB(255, 255, 255)
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.TextWrapped = false
+	text.Parent = gui
+
 	local function refresh()
 		if cost > 0 then
-			text.Text = string.format("%s\nRs %d", label, cost)
+			text.Text = string.format("%s  Rs %d", label, cost)
 		else
 			text.Text = label
 		end
@@ -406,7 +422,7 @@ local function buildPlot(slot)
 	}
 
 	local model = Instance.new("Folder")
-	model.Name = "Plot" .. index
+	model.Name = "Plot" .. slot
 	model.Parent = store
 	plot.model = model
 
@@ -456,7 +472,7 @@ local function buildPlot(slot)
 	signText.TextColor3 = Color3.fromRGB(255, 255, 255)
 	signText.Font = Enum.Font.GothamBlack
 	signText.TextScaled = true
-	signText.Text = "PLOT " .. index .. " - CLAIM ME"
+	signText.Text = "STORE - CLAIM ME"
 	signText.Parent = signGui
 	plot.signText = signText
 
@@ -469,60 +485,45 @@ local function buildPlot(slot)
 	planter(model, originX - 12, 29)
 	planter(model, originX + 12, 29)
 
-	-- the claim pad
-	local claimPrompt, claimEntry = buildPad(plot, "Claim", "Claim this store", 0, -12, 20, COL.claim, 6)
-	claimPrompt.Triggered:Connect(function(player)
-		if plot.assigned ~= player.UserId then
-			return
-		end
-		if plot.owner == player.UserId then
-			return
-		end
-		if plot.owner ~= 0 then
-			claimEntry.text.Text = "This store is taken"
-			task.delay(1.2, claimEntry.refresh)
-			return
-		end
-		for _, other in ipairs(plots) do
-			if other.owner == player.UserId then
-				claimEntry.text.Text = "You already own a store"
-				task.delay(1.2, claimEntry.refresh)
-				return
-			end
-		end
-		plot.owner = player.UserId
-		plot.ownerName = player.DisplayName
-		plot.signText.Text = string.upper(player.DisplayName) .. "'S SUPERMARKET"
-		claimEntry.pad:Destroy()
-		popup(player, "Store claimed!")
-	end)
-
-	-- build pads, inside on the right
-	local inside = {
-		{ "Shelf", "Build Shelf", SHELF_COST, 26, 16, COL.pad },
-		{ "Till", "Build Till", TILL_COST, 26, 8, COL.pad },
-		{ "Cashier", "Hire Cashier", CASHIER_COST, 26, 0, COL.staffPad },
-		{ "Stocker", "Hire Stocker", STOCKER_COST, 26, -8, COL.staffPad },
+	-- one tidy row of pads just inside the door, one pad per purchase
+	local row = {
+		{ "Claim", "Claim this store", 0, COL.claim },
+		{ "Shelf", "Shelf", SHELF_COST, COL.pad },
+		{ "Till", "Till", TILL_COST, COL.pad },
+		{ "Cashier", "Cashier", CASHIER_COST, COL.staffPad },
+		{ "Stocker", "Stocker", STOCKER_COST, COL.staffPad },
+		{ "PriceUpgrade", "Price Up", PRICE_COST, COL.upgrade },
+		{ "Parking", "Parking", PARKING_COST, COL.pad },
+		{ "Bakery", "Bakery", BAKERY_COST, COL.pad },
+		{ "SecondFloor", "2nd Floor", FLOOR_COST, COL.pad },
 	}
-	for _, info in ipairs(inside) do
-		local prompt = buildPad(plot, info[1], info[2], info[3], info[4], info[5], info[6], 7)
-		prompt.Triggered:Connect(function(player)
-			buy(plot, player, info[1])
-		end)
-	end
-
-	-- upgrade pads outside the door
-	local kinds = {
-		{ "PriceUpgrade", "Price Upgrade", PRICE_COST, -28, COL.upgrade },
-		{ "Parking", "Parking", PARKING_COST, -10, COL.pad },
-		{ "Bakery", "Bakery", BAKERY_COST, 10, COL.pad },
-		{ "SecondFloor", "Second Floor", FLOOR_COST, 28, COL.pad },
-	}
-	for _, info in ipairs(kinds) do
-		local prompt = buildPad(plot, info[1], info[2], info[3], info[4], 33, info[5])
-		prompt.Triggered:Connect(function(player)
-			buy(plot, player, info[1])
-		end)
+	for index, info in ipairs(row) do
+		local padX = -28.8 + (index - 1) * 7.2
+		local prompt, entry = buildPad(plot, info[1], info[2], info[3], padX, 18, info[4], 6)
+		if info[1] == "Claim" then
+			prompt.Triggered:Connect(function(player)
+				if plot.assigned ~= player.UserId then
+					return
+				end
+				if plot.owner == player.UserId then
+					return
+				end
+				if plot.owner ~= 0 then
+					entry.text.Text = "This store is taken"
+					task.delay(1.2, entry.refresh)
+					return
+				end
+				plot.owner = player.UserId
+				plot.ownerName = player.DisplayName
+				plot.signText.Text = string.upper(player.DisplayName) .. "'S SUPERMARKET"
+				entry.pad:Destroy()
+				popup(player, "Store claimed!")
+			end)
+		else
+			prompt.Triggered:Connect(function(player)
+				buy(plot, player, info[1])
+			end)
+		end
 	end
 
 	-- this plot's own grass, path, trees and fence
