@@ -5,9 +5,10 @@
 	WHAT YOU GET:   a bright cartoon map with 4 shop plots. Claim a plot, restock the
 	                shelves, shoppers walk in and pay you, and the cash buys staff and
 	                zone unlocks: Price Upgrade, Extra Till, Parking, Bakery, Second Floor.
-	                A small money counter and star rating at the top, sale popups and
-	                the Richest line are built by this script too. Every player gets
-	                a private store on their own plot, so nobody else can see it.
+	                The store starts empty: you claim the plot, then buy a shelf, a
+	                till, staff and upgrades on the pads, and shoppers arrive once a
+	                shelf has stock. Every player gets a private store on their own
+	                plot, so nobody else can see it.
 	EVERYTHING IS ONE FILE ON PURPOSE: to change something, edit here and paste again.
 --]]
 
@@ -21,19 +22,38 @@ local DataStoreService = game:GetService("DataStoreService")
 -- ===========================================================
 local STORE_NAME = "SupermarketEmpire"
 local SLOT_SPACING = 700
-local START_CASH = 250
+local START_CASH = 1000
 local SAVE_NAME = "SupermarketEmpire_Cash_v1"
 
-local CASHIER_COST = 500
+local SHELF_COST = 150
+local TILL_COST = 500
+local CASHIER_COST = 800
 local STOCKER_COST = 800
 local PRICE_COST = 750
-local TILL_COST = 1500
 local PARKING_COST = 2500
 local BAKERY_COST = 3000
 local FLOOR_COST = 5000
 local MAX_PRICE_LEVEL = 4
+local MAX_SHELVES = 6
+local MAX_TILLS = 5
 
-local SHOPPER_EVERY = 1.6
+-- where a new shelf or till appears, in order of purchase
+local SHELF_SLOTS = {
+	{ -14, -8, 1 },
+	{ -14, 0, -1 },
+	{ 14, -8, 1 },
+	{ 14, 0, -1 },
+	{ -14, -16, 1 },
+	{ 14, -16, 1 },
+}
+local TILL_SLOTS = {
+	{ -20, 12 },
+	{ 0, 12 },
+	{ 20, 12 },
+	{ -26, 4 },
+	{ -26, -6 },
+}
+
 local WALK_SPEED = 11
 local BROWSE_TIME = 1.1
 local PAY_TIME = 0.9
@@ -271,7 +291,7 @@ local function buildShelf(plot, itemIndex, x, z, facing, baseY)
 		body = body,
 		products = products,
 		item = item,
-		stock = math.floor(item.MaxStock * 0.45),
+		stock = math.floor(item.MaxStock * 0.25),
 		maxStock = item.MaxStock,
 		price = item.Price,
 		restockCost = item.RestockCost,
@@ -440,16 +460,11 @@ local function buildPlot(slot)
 	signText.Parent = signGui
 	plot.signText = signText
 
-	-- shelves
-	buildShelf(plot, 1, -14, -8, 1)
-	buildShelf(plot, 2, -14, 0, -1)
-	buildShelf(plot, 3, 14, -8, 1)
-	buildShelf(plot, 4, 14, 0, -1)
-
-	-- tills
-	buildTill(plot, -20, 12)
-	buildTill(plot, 0, 12)
-	buildTill(plot, 20, 12)
+	-- the shell: roof and ceiling lights. Everything inside is bought.
+	part(model, "Roof", Vector3.new(64, 1, 48), CFrame.new(originX, 13, 0), COL.wall)
+	for i = 1, 3 do
+		part(model, "CeilingLight", Vector3.new(14, 0.4, 3), CFrame.new(originX - 20 + (i - 1) * 20, 12.4, 0), Color3.fromRGB(255, 246, 214), { canCollide = false })
+	end
 
 	planter(model, originX - 12, 29)
 	planter(model, originX + 12, 29)
@@ -482,22 +497,25 @@ local function buildPlot(slot)
 		popup(player, "Store claimed!")
 	end)
 
-	-- hire pads
-	local cashierPrompt = buildPad(plot, "Cashier", "Hire Cashier", CASHIER_COST, -26, 6, COL.staffPad)
-	cashierPrompt.Triggered:Connect(function(player)
-		buy(plot, player, "Cashier")
-	end)
-	local stockerPrompt = buildPad(plot, "Stocker", "Hire Stocker", STOCKER_COST, -14, 6, COL.staffPad)
-	stockerPrompt.Triggered:Connect(function(player)
-		buy(plot, player, "Stocker")
-	end)
+	-- build pads, inside on the right
+	local inside = {
+		{ "Shelf", "Build Shelf", SHELF_COST, 26, 16, COL.pad },
+		{ "Till", "Build Till", TILL_COST, 26, 8, COL.pad },
+		{ "Cashier", "Hire Cashier", CASHIER_COST, 26, 0, COL.staffPad },
+		{ "Stocker", "Hire Stocker", STOCKER_COST, 26, -8, COL.staffPad },
+	}
+	for _, info in ipairs(inside) do
+		local prompt = buildPad(plot, info[1], info[2], info[3], info[4], info[5], info[6], 7)
+		prompt.Triggered:Connect(function(player)
+			buy(plot, player, info[1])
+		end)
+	end
 
-	-- buy pads outside the door
+	-- upgrade pads outside the door
 	local kinds = {
 		{ "PriceUpgrade", "Price Upgrade", PRICE_COST, -28, COL.upgrade },
-		{ "ExtraTill", "Extra Till", TILL_COST, -14, COL.pad },
-		{ "Parking", "Parking", PARKING_COST, 0, COL.pad },
-		{ "Bakery", "Bakery", BAKERY_COST, 14, COL.pad },
+		{ "Parking", "Parking", PARKING_COST, -10, COL.pad },
+		{ "Bakery", "Bakery", BAKERY_COST, 10, COL.pad },
 		{ "SecondFloor", "Second Floor", FLOOR_COST, 28, COL.pad },
 	}
 	for _, info in ipairs(kinds) do
@@ -908,9 +926,44 @@ buy = function(plot, player, kind)
 		return
 	end
 
-	if kind == "Cashier" then
+	if kind == "Shelf" then
+		if #plot.shelves >= MAX_SHELVES then
+			say("No room for more shelves")
+			return
+		end
+		if not spend(player, SHELF_COST) then
+			say("Not enough cash")
+			return
+		end
+		local index = #plot.shelves + 1
+		local slot = SHELF_SLOTS[index]
+		local itemIndex = ((index - 1) % 4) + 1
+		if plot.hasBakery and index > 4 then
+			itemIndex = (index == 5) and 5 or 6
+		end
+		buildShelf(plot, itemIndex, slot[1], slot[2], slot[3])
+		say("Shelf built - hold E at it to stock it")
+		return
+	elseif kind == "Till" then
+		if #plot.tills >= MAX_TILLS then
+			say("No room for more tills")
+			return
+		end
+		if not spend(player, TILL_COST) then
+			say("Not enough cash")
+			return
+		end
+		local slot = TILL_SLOTS[#plot.tills + 1]
+		buildTill(plot, slot[1], slot[2])
+		say("Till built")
+		return
+	elseif kind == "Cashier" then
 		if plot.hasCashier then
 			say("You already have a cashier")
+			return
+		end
+		if #plot.tills == 0 then
+			say("Build a till first")
 			return
 		end
 		if not spend(player, CASHIER_COST) then
@@ -965,19 +1018,6 @@ buy = function(plot, player, kind)
 			refreshShelf(shelf)
 		end
 		say("Prices up - level " .. plot.priceLevel)
-	elseif kind == "ExtraTill" then
-		if plot.extraTills >= 2 then
-			say("No more tills")
-			return
-		end
-		if not spend(player, TILL_COST) then
-			say("Not enough cash")
-			return
-		end
-		plot.extraTills = plot.extraTills + 1
-		plot.extras = plot.extras + 1
-		buildTill(plot, (plot.extraTills == 1) and -32 or 32, -6)
-		say("Extra till open")
 	elseif kind == "Parking" then
 		if plot.hasParking then
 			say("Parking already built")
@@ -1004,8 +1044,14 @@ buy = function(plot, player, kind)
 		end
 		plot.hasBakery = true
 		plot.extras = plot.extras + 1
-		buildShelf(plot, 5, -28, -14, 1)
-		buildShelf(plot, 6, -28, -6, 1)
+		local fifth = SHELF_SLOTS[5]
+		local sixth = SHELF_SLOTS[6]
+		if #plot.shelves < 5 then
+			buildShelf(plot, 5, fifth[1], fifth[2], fifth[3])
+		end
+		if #plot.shelves < 6 then
+			buildShelf(plot, 6, sixth[1], sixth[2], sixth[3])
+		end
 		say("Bakery open - bread and cake")
 	elseif kind == "SecondFloor" then
 		if plot.hasSecondFloor then
@@ -1169,11 +1215,22 @@ end
 
 task.spawn(function()
 	while true do
-		task.wait(SHOPPER_EVERY)
+		task.wait(0.5)
 		for _, plot in ipairs(plots) do
-			if plot.owner ~= 0 and bestShelf(plot) then
-				local limit = 2 + #plot.tills + (plot.hasParking and 2 or 0)
-				if plot.shoppers < limit then
+			if plot.owner ~= 0 and #plot.tills > 0 and bestShelf(plot) then
+				-- a small shop gets very few shoppers; every shelf and till brings more
+				local build = #plot.shelves + #plot.tills
+				if plot.hasParking then
+					build = build + 1
+				end
+				if plot.hasBakery then
+					build = build + 1
+				end
+				local interval = math.max(1.4, 9 - build * 0.9)
+				local limit = math.min(6, 1 + math.floor(build / 2))
+				local now = os.clock()
+				if plot.shoppers < limit and now >= (plot.nextShopper or 0) then
+					plot.nextShopper = now + interval
 					plot.shoppers = plot.shoppers + 1
 					local model = makeShopper(plot)
 					task.spawn(function()
