@@ -22,7 +22,7 @@ local DataStoreService = game:GetService("DataStoreService")
 -- ===========================================================
 local STORE_NAME = "SupermarketEmpire"
 local SLOT_SPACING = 700
-local START_CASH = 1000
+local START_CASH = 0
 local SAVE_NAME = "SupermarketEmpire_Cash_v1"
 
 local SHELF_COST = 150
@@ -38,13 +38,14 @@ local MAX_SHELVES = 6
 local MAX_TILLS = 5
 
 -- where a new shelf or till appears, in order of purchase
+-- shelves line the far end of the store, facing the door
 local SHELF_SLOTS = {
-	{ -14, -8, 1 },
-	{ -14, 0, -1 },
-	{ 14, -8, 1 },
-	{ 14, 0, -1 },
-	{ -14, -16, 1 },
-	{ 14, -16, 1 },
+	{ -22, -18, 1 },
+	{ -11, -18, 1 },
+	{ 0, -18, 1 },
+	{ 11, -18, 1 },
+	{ 22, -18, 1 },
+	{ -22, -8, 1 },
 }
 local TILL_SLOTS = {
 	{ -20, 12 },
@@ -92,6 +93,15 @@ local SHELF_COLORS = {
 	Color3.fromRGB(34, 211, 238),
 }
 
+local ITEM_LOOKS = {
+	{ Color3.fromRGB(255, 255, 255), "box" },   -- milk
+	{ Color3.fromRGB(86, 190, 92), "ball" },    -- vegetables
+	{ Color3.fromRGB(255, 176, 46), "box" },    -- snacks
+	{ Color3.fromRGB(255, 122, 182), "box" },   -- soap
+	{ Color3.fromRGB(206, 154, 92), "box" },    -- bread
+	{ Color3.fromRGB(255, 236, 196), "box" },   -- cake
+}
+
 local ITEM_COLORS = {
 	Color3.fromRGB(226, 85, 75),
 	Color3.fromRGB(255, 176, 46),
@@ -104,7 +114,7 @@ local ITEM_COLORS = {
 -- Name, price per item, how many fit, what a refill costs the owner
 local ITEMS = {
 	{ Name = "Milk", Price = 5, MaxStock = 15, RestockCost = 20 },
-	{ Name = "Rice", Price = 6, MaxStock = 15, RestockCost = 24 },
+	{ Name = "Vegetables", Price = 6, MaxStock = 15, RestockCost = 24 },
 	{ Name = "Snacks", Price = 4, MaxStock = 20, RestockCost = 16 },
 	{ Name = "Soap", Price = 7, MaxStock = 12, RestockCost = 20 },
 	{ Name = "Bread", Price = 12, MaxStock = 12, RestockCost = 45 },
@@ -209,9 +219,27 @@ world.Parent = store
 
 local function tree(parent, x, z, scale)
 	scale = scale or 1
-	part(parent, "Trunk", Vector3.new(2, 6, 2), CFrame.new(x, 3 * scale, z), COL.trunk)
-	part(parent, "Leaves", Vector3.new(9, 7, 9), CFrame.new(x, 8 * scale, z), COL.tree)
-	part(parent, "LeavesTop", Vector3.new(6, 5, 6), CFrame.new(x, 12 * scale, z), COL.treeTop)
+	part(parent, "Trunk", Vector3.new(2.4, 8, 2.4), CFrame.new(x, 4 * scale, z), COL.trunk)
+	local shades = {
+		Color3.fromRGB(96, 212, 112),
+		Color3.fromRGB(64, 178, 88),
+		Color3.fromRGB(44, 150, 72),
+	}
+	local blobs = {
+		{ 0, 9.0, 0, 4.8 },
+		{ -3.6, 7.4, 1.4, 3.4 },
+		{ 3.4, 7.8, -1.2, 3.2 },
+		{ 0.6, 12.0, 0.4, 3.4 },
+		{ -1.2, 10.4, -2.6, 2.6 },
+	}
+	for i, b in ipairs(blobs) do
+		local leaf = part(parent, "Leaves", Vector3.new(b[4] * 2, b[4] * 1.6, b[4] * 2), CFrame.new(x + b[1] * scale, b[2] * scale, z + b[3] * scale), shades[((i - 1) % #shades) + 1], { canCollide = false })
+		leaf.Shape = Enum.PartType.Ball
+	end
+	for i = 1, 4 do
+		local fruit = part(parent, "Fruit", Vector3.new(0.9, 0.9, 0.9), CFrame.new(x + math.random(-4, 4) * scale, (7 + math.random(0, 4)) * scale, z + math.random(-4, 4) * scale), Color3.fromRGB(232, 84, 84), { canCollide = false })
+		fruit.Shape = Enum.PartType.Ball
+	end
 end
 
 local function planter(parent, x, z)
@@ -228,9 +256,9 @@ local function planter(parent, x, z)
 end
 
 Lighting.ClockTime = 13.5
-Lighting.Brightness = 3
+Lighting.Brightness = 2.4
 Lighting.OutdoorAmbient = Color3.fromRGB(190, 214, 236)
-Lighting.Ambient = Color3.fromRGB(120, 132, 150)
+Lighting.Ambient = Color3.fromRGB(150, 158, 172)
 Lighting.FogEnd = 2000
 local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 if not atmosphere then
@@ -245,14 +273,16 @@ atmosphere.Color = Color3.fromRGB(199, 225, 255)
 -- 4. Plots, shelves and tills
 -- ===========================================================
 local plots = {}
-local buy, popup, saveStore
+local buy, popup, saveStore, orderStock
 
 local function refreshShelf(shelf)
 	local level = shelf.plot.priceLevel or 1
 	local price = math.floor(shelf.price * level)
 	local shown = math.clamp(shelf.stock / shelf.maxStock, 0, 1)
 	shelf.label.Text = string.format("%s  -  Rs %d\n%d / %d in stock", shelf.item.Name, price, shelf.stock, shelf.maxStock)
-	shelf.prompt.ActionText = string.format("Restock  Rs %d", shelf.restockCost)
+	if shelf.prompt then
+		shelf.prompt.ActionText = string.format("Restock  Rs %d", shelf.restockCost)
+	end
 	local keep = math.floor(#shelf.products * shown)
 	for i, block in ipairs(shelf.products) do
 		block.Transparency = (i <= keep) and 0 or 1
@@ -270,65 +300,62 @@ local function buildShelf(plot, itemIndex, x, z, facing, baseY)
 	model.Name = item.Name .. "Shelf"
 	model.Parent = plot.model
 
+	local width = 14
+	local height = 4.6
+	local depth = 3
 	local bodyColor = SHELF_COLORS[((itemIndex - 1) % #SHELF_COLORS) + 1]
-	local body = part(model, "Body", Vector3.new(20, 5, 4), CFrame.new(ox + x, baseY + 2.5, z), bodyColor)
+	local body = part(model, "Body", Vector3.new(width, height, depth), CFrame.new(ox + x, baseY + height / 2, z), bodyColor)
 	model.PrimaryPart = body
-	part(model, "Top", Vector3.new(20.4, 0.4, 4.4), CFrame.new(ox + x, baseY + 5.1, z), Color3.fromRGB(255, 255, 255))
-	part(model, "PriceTags", Vector3.new(19.4, 0.6, 0.12), CFrame.new(ox + x, baseY + 1.15, z + facing * 2.1), Color3.fromRGB(255, 217, 61), { canCollide = false })
 
 	local products = {}
-	for lv = 1, 3 do
-		local y = baseY + 0.6 + (lv - 1) * 1.4
-		for i = 1, 8 do
-			local color = ITEM_COLORS[((itemIndex * 2 + lv + i) % #ITEM_COLORS) + 1]
-			local block = part(model, "Item", Vector3.new(1.5, 0.95, 0.45), CFrame.new(ox + x - 8.2 + (i - 1) * 2.35, y, z + facing * 2.05), color, { canCollide = false })
+	for level = 1, 3 do
+		local shelfY = baseY + 0.55 + (level - 1) * 1.45
+		part(model, "Plank", Vector3.new(width - 0.3, 0.2, depth + 0.4), CFrame.new(ox + x, shelfY, z), Color3.fromRGB(255, 255, 255), { canCollide = false })
+		local look = ITEM_LOOKS[((itemIndex - 1) % #ITEM_LOOKS) + 1]
+		for i = 1, 9 do
+			local block = part(model, "Item", Vector3.new(1.05, 1.0, 0.9), CFrame.new(ox + x - 5.6 + (i - 1) * 1.4, shelfY + 0.62, z + facing * 0.95), look[1], { canCollide = false })
+			if look[2] == "ball" then
+				block.Shape = Enum.PartType.Ball
+			end
 			products[#products + 1] = block
 		end
 	end
+
+	-- the name board on top: MILK, VEGETABLES, ...
+	local board = part(model, "NameBoard", Vector3.new(width, 1.6, 0.3), CFrame.new(ox + x, baseY + height + 0.9, z + facing * (depth / 2)), COL.ink, { canCollide = false })
+	local boardGui = Instance.new("SurfaceGui")
+	boardGui.Face = (facing > 0) and Enum.NormalId.Front or Enum.NormalId.Back
+	boardGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	boardGui.PixelsPerStud = 18
+	boardGui.Adornee = board
+	boardGui.Parent = board
+	local boardText = Instance.new("TextLabel")
+	boardText.Size = UDim2.fromScale(1, 1)
+	boardText.BackgroundTransparency = 1
+	boardText.Text = string.upper(item.Name)
+	boardText.TextColor3 = Color3.fromRGB(255, 255, 255)
+	boardText.Font = Enum.Font.GothamBlack
+	boardText.TextScaled = true
+	boardText.Parent = boardGui
 
 	local shelf = {
 		model = model,
 		body = body,
 		products = products,
 		item = item,
-		stock = math.floor(item.MaxStock * 0.25),
+		itemIndex = itemIndex,
+		stock = math.floor(item.MaxStock * 0.5),
 		maxStock = item.MaxStock,
 		price = item.Price,
 		restockCost = item.RestockCost,
 		plot = plot,
 	}
 
-	local label = billboard(body, UDim2.fromOffset(250, 92), Vector3.new(0, 3.9, 0))
+	local label = billboard(body, UDim2.fromOffset(200, 72), Vector3.new(0, 3.6, 0))
 	shelf.label = label
 	shelf.refresh = refreshShelf
 
-	shelf.prompt = promptOn(body, "Restock", item.Name, 0.4)
-	shelf.prompt.Triggered:Connect(function(player)
-		if plot.owner == 0 then
-			label.Text = "Claim this store first"
-			return
-		end
-		if plot.owner ~= player.UserId then
-			label.Text = "Not your store"
-			task.delay(1.2, function()
-				shelf.refresh()
-			end)
-			return
-		end
-		if shelf.stock >= shelf.maxStock then
-			return
-		end
-		if not spend(player, shelf.restockCost) then
-			label.TextColor3 = Color3.fromRGB(255, 120, 110)
-			task.delay(0.8, function()
-				label.TextColor3 = Color3.fromRGB(255, 255, 255)
-			end)
-			return
-		end
-		shelf.stock = shelf.maxStock
-		shelf.refresh()
-	end)
-
+	shelf.prompt = nil
 	plot.shelves[#plot.shelves + 1] = shelf
 	refreshShelf(shelf)
 	return shelf
@@ -350,7 +377,8 @@ end
 local function buildPad(plot, kind, label, cost, x, z, color, padSize, onStep)
 	local ox = plot.originX
 	local width = padSize or 6
-	local pad = part(plot.model, label .. "Pad", Vector3.new(width, 0.4, width), CFrame.new(ox + x, 1.2, z), color)
+	local pad = part(plot.model, label .. "Pad", Vector3.new(0.4, width, width), CFrame.new(ox + x, 1.2, z) * CFrame.Angles(0, 0, math.pi / 2), color)
+	pad.Shape = Enum.PartType.Cylinder
 	pad:SetAttribute("Kind", kind)
 	pad:SetAttribute("Cost", cost)
 
@@ -455,6 +483,7 @@ local function buildPlot(slot)
 		hasSecondFloor = false,
 		extraTills = 0,
 		shelves = {},
+		shelfWaves = 0,
 		tills = {},
 		pads = {},
 		shoppers = 0,
@@ -465,12 +494,46 @@ local function buildPlot(slot)
 	model.Parent = store
 	plot.model = model
 
-	part(model, "Floor", Vector3.new(64, 1, 48), CFrame.new(originX, 0.5, 0), COL.floor)
+	local floor = part(model, "Floor", Vector3.new(64, 1, 48), CFrame.new(originX, 0.5, 0), Color3.fromRGB(228, 234, 244))
+	floor.Material = Enum.Material.Marble
+	part(model, "Walkway", Vector3.new(14, 0.06, 46), CFrame.new(originX, 1.03, 0), Color3.fromRGB(255, 214, 170), { canCollide = false })
+	part(model, "Rug", Vector3.new(18, 0.08, 10), CFrame.new(originX, 1.06, 20), Color3.fromRGB(226, 85, 75), { canCollide = false })
+	part(model, "BaseboardLeft", Vector3.new(0.4, 1.2, 48), CFrame.new(originX - 31.6, 1.6, 0), Color3.fromRGB(60, 72, 96), { canCollide = false })
+	part(model, "BaseboardRight", Vector3.new(0.4, 1.2, 48), CFrame.new(originX + 31.6, 1.6, 0), Color3.fromRGB(60, 72, 96), { canCollide = false })
 	part(model, "BackWall", Vector3.new(64, 12, 1), CFrame.new(originX, 7, -24), COL.wall)
-	part(model, "LeftWall", Vector3.new(1, 12, 48), CFrame.new(originX - 32, 7, 0), COL.wall)
-	part(model, "RightWall", Vector3.new(1, 12, 48), CFrame.new(originX + 32, 7, 0), COL.wall)
-	part(model, "FrontLeft", Vector3.new(26, 12, 1), CFrame.new(originX - 19, 7, 24), COL.wall)
-	part(model, "FrontRight", Vector3.new(26, 12, 1), CFrame.new(originX + 19, 7, 24), COL.wall)
+	local function windowWall(side)
+		if side == "front" then
+			for _, wx in ipairs({ -19, 19 }) do
+				part(model, "Sill", Vector3.new(26, 2.4, 1), CFrame.new(originX + wx, 2.2, 24), COL.wall)
+				part(model, "Header", Vector3.new(26, 3, 1), CFrame.new(originX + wx, 11.5, 24), COL.wall)
+				local glass = part(model, "Glass", Vector3.new(22, 6.2, 0.3), CFrame.new(originX + wx, 7.2, 24), Color3.fromRGB(200, 234, 255), { canCollide = false })
+				glass.Material = Enum.Material.Glass
+				glass.Transparency = 0.35
+				glass.Reflectance = 0.05
+				part(model, "FrameBottom", Vector3.new(23, 0.5, 0.6), CFrame.new(originX + wx, 4.1, 24), Color3.fromRGB(255, 255, 255), { canCollide = false })
+				part(model, "FrameTop", Vector3.new(23, 0.5, 0.6), CFrame.new(originX + wx, 10.3, 24), Color3.fromRGB(255, 255, 255), { canCollide = false })
+				part(model, "FrameMid", Vector3.new(0.4, 6.4, 0.6), CFrame.new(originX + wx, 7.2, 24), Color3.fromRGB(255, 255, 255), { canCollide = false })
+				part(model, "FrameEnd1", Vector3.new(0.5, 6.6, 0.6), CFrame.new(originX + wx - 11, 7.2, 24), Color3.fromRGB(255, 255, 255), { canCollide = false })
+				part(model, "FrameEnd2", Vector3.new(0.5, 6.6, 0.6), CFrame.new(originX + wx + 11, 7.2, 24), Color3.fromRGB(255, 255, 255), { canCollide = false })
+			end
+		else
+			local wx = (side == "left") and -32 or 32
+			part(model, "Sill", Vector3.new(1, 2.4, 48), CFrame.new(originX + wx, 2.2, 0), COL.wall)
+			part(model, "Header", Vector3.new(1, 3, 48), CFrame.new(originX + wx, 11.5, 0), COL.wall)
+			local glass = part(model, "Glass", Vector3.new(0.3, 6.2, 42), CFrame.new(originX + wx, 7.2, 0), Color3.fromRGB(200, 234, 255), { canCollide = false })
+			glass.Material = Enum.Material.Glass
+			glass.Transparency = 0.35
+			glass.Reflectance = 0.05
+			part(model, "FrameBottom", Vector3.new(0.6, 0.5, 43), CFrame.new(originX + wx, 4.1, 0), Color3.fromRGB(255, 255, 255), { canCollide = false })
+			part(model, "FrameTop", Vector3.new(0.6, 0.5, 43), CFrame.new(originX + wx, 10.3, 0), Color3.fromRGB(255, 255, 255), { canCollide = false })
+			for _, mz in ipairs({ -14, 0, 14 }) do
+				part(model, "Mullion", Vector3.new(0.6, 6.4, 0.4), CFrame.new(originX + wx, 7.2, mz), Color3.fromRGB(255, 255, 255), { canCollide = false })
+			end
+		end
+	end
+	windowWall("front")
+	windowWall("left")
+	windowWall("right")
 	part(model, "TrimBack", Vector3.new(64, 1.2, 0.3), CFrame.new(originX, 10, -23.4), COL.trim, { canCollide = false })
 	part(model, "TrimLeft", Vector3.new(0.3, 1.2, 48), CFrame.new(originX - 31.2, 10, 0), COL.trim, { canCollide = false })
 	part(model, "TrimRight", Vector3.new(0.3, 1.2, 48), CFrame.new(originX + 31.2, 10, 0), COL.trim, { canCollide = false })
@@ -481,6 +544,21 @@ local function buildPlot(slot)
 		part(model, "Awning" .. stripe, Vector3.new(8.4, 1.2, 6), CFrame.new(originX - 21 + (stripe - 1) * 8.4, 12.2, 24), color, { canCollide = false })
 	end
 	part(model, "Mat", Vector3.new(9, 0.16, 4.5), CFrame.new(originX, 1.08, 21), COL.green, { canCollide = false })
+	local innerSign = part(model, "InnerSign", Vector3.new(24, 3, 0.4), CFrame.new(originX, 10.6, -23.2), COL.awning, { canCollide = false })
+	local innerGui = Instance.new("SurfaceGui")
+	innerGui.Face = Enum.NormalId.Back
+	innerGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	innerGui.PixelsPerStud = 18
+	innerGui.Adornee = innerSign
+	innerGui.Parent = innerSign
+	local innerText = Instance.new("TextLabel")
+	innerText.Size = UDim2.fromScale(1, 1)
+	innerText.BackgroundTransparency = 1
+	innerText.Text = "FRESH  EVERY  DAY"
+	innerText.TextColor3 = Color3.fromRGB(255, 255, 255)
+	innerText.Font = Enum.Font.GothamBlack
+	innerText.TextScaled = true
+	innerText.Parent = innerGui
 
 	-- posters on the back wall
 	local posterColors = {
@@ -515,32 +593,66 @@ local function buildPlot(slot)
 	signText.Parent = signGui
 	plot.signText = signText
 
-	-- the shell: roof and ceiling lights. Everything inside is bought.
+	-- the shell: roof and ceiling lights that really light the room
 	part(model, "Roof", Vector3.new(64, 1, 48), CFrame.new(originX, 13, 0), COL.wall)
-	for i = 1, 3 do
-		part(model, "CeilingLight", Vector3.new(14, 0.4, 3), CFrame.new(originX - 20 + (i - 1) * 20, 12.4, 0), Color3.fromRGB(255, 246, 214), { canCollide = false })
+	for i = 1, 6 do
+		local lx = -20 + ((i - 1) % 3) * 20
+		local lz = (i <= 3) and -9 or 9
+		local panel = part(model, "CeilingLight", Vector3.new(12, 0.3, 2.6), CFrame.new(originX + lx, 12.3, lz), Color3.fromRGB(255, 250, 232), { canCollide = false })
+		panel.Material = Enum.Material.Neon
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 244, 214)
+		light.Range = 36
+		light.Brightness = 2.2
+		light.Shadows = false
+		light.Parent = panel
 	end
 
 	planter(model, originX - 12, 29)
 	planter(model, originX + 12, 29)
 
 	-- one tidy row of pads just inside the door, one pad per purchase
+	-- the paying counter is part of the store, always there
+	buildTill(plot, 0, 12)
+
+	-- furniture: two display tables and two plants
+	for _, tx in ipairs({ -7, 7 }) do
+		part(model, "Table", Vector3.new(8, 1.2, 4), CFrame.new(originX + tx, 1.6, -4), Color3.fromRGB(214, 176, 128))
+		part(model, "TableTop", Vector3.new(8.4, 0.3, 4.4), CFrame.new(originX + tx, 2.35, -4), Color3.fromRGB(255, 240, 220), { canCollide = false })
+		for i = 1, 6 do
+			local pile = part(model, "Goods", Vector3.new(1.1, 1.1, 1.1), CFrame.new(originX + tx - 3 + (i - 1) * 1.2, 3.1, -4 + ((i % 2 == 0) and 0.8 or -0.8)), ITEM_COLORS[(i % #ITEM_COLORS) + 1], { canCollide = false })
+			pile.Shape = Enum.PartType.Ball
+		end
+	end
+	for _, px in ipairs({ -29, 29 }) do
+		part(model, "Pot", Vector3.new(2.6, 2.2, 2.6), CFrame.new(originX + px, 1.1, 18), Color3.fromRGB(196, 132, 86))
+		local bush = part(model, "Bush", Vector3.new(4.4, 4.4, 4.4), CFrame.new(originX + px, 4.2, 18), Color3.fromRGB(64, 178, 88), { canCollide = false })
+		bush.Shape = Enum.PartType.Ball
+	end
+
+	-- the stock phone on the wall next to the paying counter
+	local phone = part(model, "StockPhone", Vector3.new(1.4, 2.2, 0.8), CFrame.new(originX + 7, 4.2, 13.6), COL.ink, { canCollide = false })
+	part(model, "PhoneScreen", Vector3.new(1.0, 1.2, 0.2), CFrame.new(originX + 7, 4.4, 13.2), Color3.fromRGB(120, 220, 255), { canCollide = false })
+	local phonePrompt = promptOn(phone, "Order stock", "Stock phone", 0.2)
+	plot.phonePrompt = phonePrompt
+
+	-- pads: circles spread around the entrance
 	local row = {
-		{ "Claim", "Claim this store", 0, COL.claim },
-		{ "Shelf", "Shelf", SHELF_COST, COL.pad },
-		{ "Till", "Till", TILL_COST, COL.pad },
-		{ "Cashier", "Cashier", CASHIER_COST, COL.staffPad },
-		{ "Stocker", "Stocker", STOCKER_COST, COL.staffPad },
-		{ "PriceUpgrade", "Price Up", PRICE_COST, COL.upgrade },
-		{ "Parking", "Parking", PARKING_COST, COL.pad },
-		{ "Bakery", "Bakery", BAKERY_COST, COL.pad },
-		{ "SecondFloor", "2nd Floor", FLOOR_COST, COL.pad },
+		{ "Claim", "Claim this store", 0, COL.claim, -12, 20 },
+		{ "Shelf", "Shelf", 0, COL.pad, 0, 20 },
+		{ "Till", "Till", TILL_COST, COL.pad, 12, 20 },
+		{ "Cashier", "Cashier", CASHIER_COST, COL.staffPad, -20, 14 },
+		{ "Stocker", "Stocker", STOCKER_COST, COL.staffPad, 20, 14 },
+		{ "PriceUpgrade", "Price Up", PRICE_COST, COL.upgrade, -20, 6 },
+		{ "Parking", "Parking", PARKING_COST, COL.pad, 20, 6 },
+		{ "Bakery", "Bakery", BAKERY_COST, COL.pad, -8, 8 },
+		{ "SecondFloor", "2nd Floor", FLOOR_COST, COL.pad, 8, 8 },
+		{ "Stock", "Order stock", 0, COL.pad, 24, 20 },
 	}
-	for index, info in ipairs(row) do
-		local padX = -28.8 + (index - 1) * 7.2
+	for _, info in ipairs(row) do
 		local kind = info[1]
 		if kind == "Claim" then
-			buildPad(plot, kind, info[2], info[3], padX, 18, info[4], 6, function(player, entry)
+			buildPad(plot, kind, info[2], info[3], info[5], info[6], info[4], 6, function(player, entry)
 				if plot.owner == player.UserId then
 					return
 				end
@@ -554,8 +666,22 @@ local function buildPlot(slot)
 					saveStore(player)
 				end
 			end)
+		elseif kind == "Stock" then
+			buildPad(plot, kind, info[2], info[3], info[5], info[6], info[4], 6, function(player)
+				if orderStock then
+					orderStock(plot, player)
+				end
+			end)
+		elseif kind == "Shelf" then
+			local entry = buildPad(plot, kind, info[2], info[3], info[5], info[6], info[4], 6, function(player)
+				buy(plot, player, kind)
+			end)
+			-- the first shelf is free, after that it costs SHELF_COST
+			entry.costOf = function()
+				return (#plot.shelves == 0) and 0 or SHELF_COST
+			end
 		else
-			buildPad(plot, kind, info[2], info[3], padX, 18, info[4], 6, function(player)
+			buildPad(plot, kind, info[2], info[3], info[5], info[6], info[4], 6, function(player)
 				buy(plot, player, kind)
 			end)
 		end
@@ -818,6 +944,67 @@ local function buildHud(player)
 	popups.BackgroundTransparency = 1
 	popups.Parent = gui
 
+	-- the tutorial: a few steps, one at a time
+	local tutorial = Instance.new("Frame")
+	tutorial.Position = UDim2.fromOffset(14, 96)
+	tutorial.Size = UDim2.fromOffset(300, 54)
+	tutorial.BackgroundColor3 = Color3.fromRGB(24, 24, 40)
+	tutorial.BackgroundTransparency = 0.1
+	tutorial.BorderSizePixel = 0
+	tutorial.Parent = gui
+	round(tutorial, 12)
+	outline(tutorial, Color3.fromRGB(255, 217, 61), 3)
+	local tutorialText = Instance.new("TextLabel")
+	tutorialText.Size = UDim2.new(1, -16, 1, -8)
+	tutorialText.Position = UDim2.fromOffset(8, 4)
+	tutorialText.BackgroundTransparency = 1
+	tutorialText.Text = ""
+	tutorialText.TextColor3 = Color3.fromRGB(255, 232, 154)
+	tutorialText.Font = Enum.Font.GothamBold
+	tutorialText.TextSize = 13
+	tutorialText.TextWrapped = true
+	tutorialText.TextXAlignment = Enum.TextXAlignment.Left
+	tutorialText.Parent = tutorial
+
+	-- the stock icon on the right of the screen
+	local stockIcon = Instance.new("Frame")
+	stockIcon.AnchorPoint = Vector2.new(1, 0.5)
+	stockIcon.Position = UDim2.new(1, -12, 0.5, 0)
+	stockIcon.Size = UDim2.fromOffset(62, 62)
+	stockIcon.BackgroundColor3 = Color3.fromRGB(24, 24, 40)
+	stockIcon.BackgroundTransparency = 0.08
+	stockIcon.BorderSizePixel = 0
+	stockIcon.Parent = gui
+	round(stockIcon, 14)
+	outline(stockIcon, COL.ink, 3)
+	local stockWord = Instance.new("TextLabel")
+	stockWord.Size = UDim2.new(1, 0, 0, 16)
+	stockWord.Position = UDim2.fromOffset(0, -18)
+	stockWord.BackgroundTransparency = 1
+	stockWord.Text = "Stock"
+	stockWord.TextColor3 = Color3.fromRGB(255, 255, 255)
+	stockWord.Font = Enum.Font.GothamBlack
+	stockWord.TextSize = 13
+	stockWord.Parent = stockIcon
+	local stockGlyph = Instance.new("TextLabel")
+	stockGlyph.Size = UDim2.new(1, 0, 0, 26)
+	stockGlyph.Position = UDim2.fromOffset(0, 8)
+	stockGlyph.BackgroundTransparency = 1
+	stockGlyph.Text = "[ ]"
+	stockGlyph.TextColor3 = Color3.fromRGB(120, 220, 255)
+	stockGlyph.Font = Enum.Font.GothamBlack
+	stockGlyph.TextSize = 20
+	stockGlyph.Parent = stockIcon
+	local stockCount = Instance.new("TextLabel")
+	stockCount.Size = UDim2.new(1, 0, 0, 18)
+	stockCount.Position = UDim2.new(0, 0, 1, -20)
+	stockCount.BackgroundTransparency = 1
+	stockCount.Text = "0"
+	stockCount.TextColor3 = Color3.fromRGB(255, 255, 255)
+	stockCount.Font = Enum.Font.GothamBlack
+	stockCount.TextSize = 14
+	stockCount.Parent = stockIcon
+
 	local popupFrame = Instance.new("Frame")
 	popupFrame.Size = UDim2.fromOffset(148, 32)
 	popupFrame.Position = UDim2.new(0.5, -74, 0.42, 0)
@@ -846,6 +1033,9 @@ local function buildHud(player)
 		popups = popups,
 		popupFrame = popupFrame,
 		popupLabel = popupLabel,
+		stockCount = stockCount,
+		tutorial = tutorial,
+		tutorialText = tutorialText,
 		popupToken = 0,
 	}
 end
@@ -948,8 +1138,11 @@ local function rebuildStore(player, plot)
 		end
 	end
 
-	for _ = 1, math.min(tonumber(data.shelves) or 0, 4) do
+	local savedShelves = math.min(tonumber(data.shelves) or 0, MAX_SHELVES)
+	local guard = 0
+	while #plot.shelves < savedShelves and guard < 10 do
 		buy(plot, player, "Shelf", true, true)
+		guard = guard + 1
 	end
 	if data.bakery then
 		buy(plot, player, "Bakery", true, true)
@@ -1094,18 +1287,29 @@ buy = function(plot, player, kind, free, silent)
 			say("No room for more shelves")
 			return
 		end
-		if not (free or spend(player, SHELF_COST)) then
+		local cost = (#plot.shelves == 0) and 0 or SHELF_COST
+		if not (free or spend(player, cost)) then
 			say("Not enough cash")
 			return
 		end
-		local index = #plot.shelves + 1
-		local slot = SHELF_SLOTS[index]
-		local itemIndex = ((index - 1) % 4) + 1
-		if plot.hasBakery and index > 4 then
-			itemIndex = (index == 5) and 5 or 6
+		local waves = { 1, 2, 4, 6 }
+		plot.shelfWaves = (plot.shelfWaves or 0) + 1
+		local want = waves[math.min(plot.shelfWaves, #waves)]
+		local made = 0
+		for _ = 1, want do
+			if #plot.shelves < MAX_SHELVES then
+				local index = #plot.shelves + 1
+				local slot = SHELF_SLOTS[index]
+				local itemIndex = ((index - 1) % 4) + 1
+				if plot.hasBakery and index > 4 then
+					itemIndex = (index == 5) and 5 or 6
+				end
+				buildShelf(plot, itemIndex, slot[1], slot[2], slot[3])
+				made = made + 1
+			end
 		end
-		buildShelf(plot, itemIndex, slot[1], slot[2], slot[3])
-		bought("Shelf built - hold E at it to stock it")
+		plot.extras = plot.extras + 1
+		bought(string.format("%d shelf%s built - hold E at one to stock it", made, (made == 1) and "" or "s"))
 		return
 	elseif kind == "Till" then
 		if #plot.tills >= MAX_TILLS then
@@ -1118,6 +1322,7 @@ buy = function(plot, player, kind, free, silent)
 		end
 		local slot = TILL_SLOTS[#plot.tills + 1]
 		buildTill(plot, slot[1], slot[2])
+		plot.extras = plot.extras + 1
 		bought("Till built")
 		return
 	elseif kind == "Cashier" then
@@ -1357,15 +1562,32 @@ local function serve(plot, model)
 		return
 	end
 
-	task.wait(plot.hasCashier and PAY_TIME * 0.45 or PAY_TIME)
-
+	-- the customer waits at the counter: money only changes hands when the owner
+	-- is standing at that counter. Nobody there, nobody pays.
 	local owner = Players:GetPlayerByUserId(plot.owner)
-	local price = math.floor(shelf.price * (plot.priceLevel or 1))
-	if owner then
-		addCash(owner, price)
-		popup(owner, "+Rs " .. comma(price))
+	local counterSpot = Vector3.new(till.part.Position.X, 3, till.part.Position.Z + 4)
+	local paid = false
+	local waited = 0
+	while model.Parent and waited < 25 do
+		local character = owner and owner.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and (root.Position - counterSpot).Magnitude < 11 then
+			paid = true
+			break
+		end
+		task.wait(0.3)
+		waited = waited + 0.3
 	end
-	plot.sales = plot.sales + price
+
+	if paid and model.Parent then
+		task.wait(plot.hasCashier and PAY_TIME * 0.45 or PAY_TIME)
+		local price = math.floor(shelf.price * (plot.priceLevel or 1))
+		if owner then
+			addCash(owner, price)
+			popup(owner, "+Rs " .. comma(price))
+		end
+		plot.sales = plot.sales + price
+	end
 
 	local index = table.find(till.queue, model)
 	if index then
@@ -1427,6 +1649,177 @@ task.spawn(function()
 end)
 
 -- ===========================================================
+-- 10. Restock: phone order, delivery truck, box, carry, place
+-- ===========================================================
+local watchBox
+local carrying = {}   -- [player] = { box = part, item = number }
+local boxItem = {}    -- [box] = item index
+
+local function lowestShelf(plot)
+	local pick = nil
+	for _, shelf in ipairs(plot.shelves) do
+		if shelf.stock < shelf.maxStock then
+			if not pick or shelf.stock < pick.stock then
+				pick = shelf
+			end
+		end
+	end
+	return pick
+end
+
+local function driveTruck(model, fromZ, toZ, seconds)
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			table.insert(parts, { part = d, start = d.Position })
+		end
+	end
+	local t = 0
+	while t < seconds do
+		local dt = task.wait()
+		t = t + dt
+		local alpha = math.min(1, t / seconds)
+		for _, e in ipairs(parts) do
+			e.part.Position = Vector3.new(e.start.X, e.start.Y, e.start.Z + (toZ - fromZ) * alpha)
+		end
+	end
+end
+
+local function makeTruck(plot)
+	local model = Instance.new("Model")
+	model.Name = "DeliveryTruck"
+	model.Parent = plot.model
+	part(model, "Cab", Vector3.new(8, 7, 9), CFrame.new(plot.originX, 4, 66), Color3.fromRGB(226, 85, 75))
+	part(model, "Windscreen", Vector3.new(7.4, 3, 0.4), CFrame.new(plot.originX, 5.4, 61.6), Color3.fromRGB(180, 226, 255), { canCollide = false })
+	part(model, "Trailer", Vector3.new(9, 9, 20), CFrame.new(plot.originX, 5.5, 80), Color3.fromRGB(255, 255, 255))
+	part(model, "Stripe", Vector3.new(9.2, 1.4, 20.2), CFrame.new(plot.originX, 7.6, 80), Color3.fromRGB(47, 191, 113), { canCollide = false })
+	for _, wz in ipairs({ 63, 72, 86 }) do
+		for _, wx in ipairs({ -4.6, 4.6 }) do
+			local wheel = part(model, "Wheel", Vector3.new(2, 4, 4), CFrame.new(plot.originX + wx, 2, wz), Color3.fromRGB(38, 38, 46), { canCollide = false })
+			wheel.Shape = Enum.PartType.Cylinder
+			wheel.CFrame = CFrame.new(plot.originX + wx, 2, wz) * CFrame.Angles(0, 0, math.pi / 2)
+		end
+	end
+	return model
+end
+
+local function deliver(plot, shelf, player)
+	local truck = makeTruck(plot)
+	task.spawn(function()
+		driveTruck(truck, 0, -34, 3)
+		-- the worker hops out with the box
+		local worker = Instance.new("Model")
+		worker.Name = "Worker"
+		worker.Parent = plot.model
+		part(worker, "Torso", Vector3.new(2, 2, 1), CFrame.new(plot.originX + 4, 3, 40), Color3.fromRGB(74, 157, 240), { canCollide = false })
+		part(worker, "Head", Vector3.new(1.6, 1.5, 1.3), CFrame.new(plot.originX + 4, 4.75, 40), Color3.fromRGB(240, 200, 168), { canCollide = false })
+		part(worker, "Legs", Vector3.new(2, 2, 1), CFrame.new(plot.originX + 4, 1, 40), Color3.fromRGB(40, 48, 66), { canCollide = false })
+		task.wait(0.6)
+
+		local look = ITEM_LOOKS[((shelf.itemIndex - 1) % #ITEM_LOOKS) + 1]
+		local box = part(plot.model, "DeliveryBox", Vector3.new(3.2, 3.2, 3.2), CFrame.new(plot.originX + 4, 1.8, 32), look[1])
+		box:SetAttribute("ItemName", shelf.item.Name)
+		boxItem[box] = shelf
+		watchBox(box, player)
+		task.wait(0.8)
+		worker:Destroy()
+		driveTruck(truck, -34, 0, 3)
+		truck:Destroy()
+		popup(player, shelf.item.Name .. " delivered - pick up the box")
+	end)
+end
+
+orderStock = function(plot, player)
+	if plot.owner ~= player.UserId then
+		popup(player, "Not your store")
+		return
+	end
+	local shelf = lowestShelf(plot)
+	if not shelf then
+		popup(player, "Everything is full")
+		return
+	end
+	if not spend(player, shelf.restockCost) then
+		popup(player, "Need Rs " .. shelf.restockCost)
+		return
+	end
+	popup(player, "Ordered " .. shelf.item.Name .. "  Rs " .. shelf.restockCost)
+	deliver(plot, shelf, player)
+end
+
+-- pick a box up by walking into it, carry it above your head
+watchBox = function(box, player)
+	box.Touched:Connect(function(hit)
+		local character = hit.Parent
+		local who = character and Players:GetPlayerFromCharacter(character)
+		if not who or who ~= player then
+			return
+		end
+		if carrying[who] or not box.Parent then
+			return
+		end
+		carrying[who] = { box = box }
+		box:SetAttribute("Carried", true)
+		task.spawn(function()
+			while box.Parent and carrying[who] and carrying[who].box == box do
+				local char = who.Character
+				local root = char and char:FindFirstChild("HumanoidRootPart")
+				if root then
+					box.CFrame = CFrame.new(root.Position + Vector3.new(0, 4.6, 0))
+				end
+				task.wait(0.05)
+			end
+		end)
+	end)
+end
+
+-- placing it: touch the matching shelf while carrying
+local function watchShelfTouch(plot, shelf)
+	shelf.body.Touched:Connect(function(hit)
+		local character = hit.Parent
+		local player = character and Players:GetPlayerFromCharacter(character)
+		if not player then
+			return
+		end
+		local held = carrying[player]
+		if not held or not held.box or not held.box.Parent then
+			return
+		end
+		if boxItem[held.box] ~= shelf then
+			popup(player, "Wrong shelf - this box is for " .. (held.box:GetAttribute("ItemName") or "another item"))
+			return
+		end
+		shelf.stock = shelf.maxStock
+		plot.restocked = true
+		refreshShelf(shelf)
+		held.box:Destroy()
+		carrying[player] = nil
+		popup(player, shelf.item.Name .. " shelf full")
+	end)
+end
+
+-- wire the phone prompt and the shelf touch for every plot that appears
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, plot in ipairs(plots) do
+			if plot.phonePrompt and not plot.phoneWired then
+				plot.phoneWired = true
+				plot.phonePrompt.Triggered:Connect(function(player)
+					orderStock(plot, player)
+				end)
+			end
+			for _, shelf in ipairs(plot.shelves) do
+				if not shelf.watched then
+					shelf.watched = true
+					watchShelfTouch(plot, shelf)
+				end
+			end
+		end
+	end
+end)
+
+-- ===========================================================
 -- 10. Leaderboard board and the Richest line
 -- ===========================================================
 local function refreshBoard()
@@ -1466,13 +1859,52 @@ local function refreshBoard()
 
 	for player, hud in pairs(huds) do
 		hud.richest.Text = richestText
-		local level = 1
-		for _, plot in ipairs(plots) do
-			if plot.owner == player.UserId then
-				level = plot.priceLevel or 1
+		local mine = nil
+		for _, other in ipairs(plots) do
+			if other.owner == player.UserId then
+				mine = other
 			end
 		end
-		hud.stars.Text = string.format("%d.0", math.min(5, 2 + level))
+		hud.stars.Text = string.format("%d.0", math.min(5, mine and mine.extras or 0))
+		if hud.tutorial then
+			local step = 1
+			if mine then
+				if mine.owner == 0 then
+					step = 1
+				elseif #mine.shelves == 0 then
+					step = 2
+				elseif mine.sales == 0 then
+					step = 3
+				elseif not mine.restocked then
+					step = 4
+				else
+					step = 0
+				end
+			end
+			local STEPS = {
+				"Step on the orange Claim circle at the door",
+				"Step on the Shelf circle - the first shelf is free",
+				"Stand at the counter: shoppers pay you there",
+				"Shelf empty? Step on Order stock, carry the box to it",
+			}
+			if step == 0 then
+				hud.tutorial.Visible = false
+			else
+				hud.tutorial.Visible = true
+				hud.tutorialText.Text = string.format("Step %d of 4  -  %s", step, STEPS[step])
+			end
+		end
+		if hud.stockCount then
+			local low = 0
+			if mine then
+				for _, shelf in ipairs(mine.shelves) do
+					if shelf.stock < shelf.maxStock then
+						low = low + 1
+					end
+				end
+			end
+			hud.stockCount.Text = tostring(low)
+		end
 	end
 end
 
@@ -1496,7 +1928,8 @@ task.spawn(function()
 			end
 			for _, entry in ipairs(plot.pads) do
 				if entry.pad and entry.pad.Parent and entry.setAffordable then
-					local ok = (entry.cost == 0) or (plot.owner ~= 0 and cash >= entry.cost)
+					local cost = entry.costOf and entry.costOf() or entry.cost
+					local ok = (cost == 0) or (plot.owner ~= 0 and cash >= cost)
 					entry.setAffordable(ok)
 				end
 			end
