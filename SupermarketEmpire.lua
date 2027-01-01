@@ -62,7 +62,7 @@ local STOCKER_EVERY = 8
 
 local COL = {
 	floor = Color3.fromRGB(253, 243, 227),
-	wall = Color3.fromRGB(255, 240, 220),
+	wall = Color3.fromRGB(255, 246, 232),
 	trim = Color3.fromRGB(47, 168, 160),
 	awning = Color3.fromRGB(226, 85, 75),
 	counter = Color3.fromRGB(255, 255, 255),
@@ -72,8 +72,8 @@ local COL = {
 	staffPad = Color3.fromRGB(74, 157, 240),
 	claim = Color3.fromRGB(255, 176, 46),
 	upgrade = Color3.fromRGB(176, 110, 240),
-	grass = Color3.fromRGB(99, 209, 95),
-	path = Color3.fromRGB(239, 220, 171),
+	grass = Color3.fromRGB(88, 214, 84),
+	path = Color3.fromRGB(246, 226, 172),
 	tree = Color3.fromRGB(78, 196, 106),
 	treeTop = Color3.fromRGB(94, 214, 110),
 	trunk = Color3.fromRGB(169, 116, 63),
@@ -242,6 +242,27 @@ local function tree(parent, x, z, scale)
 	end
 end
 
+local function palm(parent, x, z, scale)
+	scale = scale or 1
+	local lean = (x > 0) and -1 or 1
+	for i = 1, 4 do
+		local seg = part(parent, "PalmTrunk", Vector3.new(1.7, 4, 1.7), CFrame.new(x + lean * i * 0.45 * scale, (i - 0.5) * 4 * scale, z), Color3.fromRGB(176, 132, 84))
+		seg.Shape = Enum.PartType.Cylinder
+		seg.CFrame = CFrame.new(x + lean * i * 0.45 * scale, (i - 0.5) * 4 * scale, z) * CFrame.Angles(0, 0, math.pi / 2)
+	end
+	local topX = x + lean * 2 * scale
+	local topY = 16 * scale
+	for i = 1, 7 do
+		local angle = (i / 7) * math.pi * 2
+		local frond = part(parent, "Frond", Vector3.new(8, 0.35, 2.4), CFrame.new(topX + math.cos(angle) * 3.6, topY, z + math.sin(angle) * 3.6), Color3.fromRGB(58, 196, 92), { canCollide = false })
+		frond.CFrame = CFrame.new(topX + math.cos(angle) * 3.6, topY - 0.4, z + math.sin(angle) * 3.6) * CFrame.Angles(0, -angle, math.rad(18))
+	end
+	for i = 1, 3 do
+		local nut = part(parent, "Coconut", Vector3.new(1.1, 1.1, 1.1), CFrame.new(topX + math.cos(i * 2) * 1.2, topY - 1.2, z + math.sin(i * 2) * 1.2), Color3.fromRGB(120, 82, 46), { canCollide = false })
+		nut.Shape = Enum.PartType.Ball
+	end
+end
+
 local function planter(parent, x, z)
 	part(parent, "Planter", Vector3.new(8, 1.6, 3), CFrame.new(x, 0.8, z), Color3.fromRGB(176, 122, 72))
 	local colors = {
@@ -265,6 +286,15 @@ if not atmosphere then
 	atmosphere = Instance.new("Atmosphere")
 	atmosphere.Parent = Lighting
 end
+local colorFix = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+if not colorFix then
+	colorFix = Instance.new("ColorCorrectionEffect")
+	colorFix.Parent = Lighting
+end
+colorFix.Saturation = 0.3
+colorFix.Contrast = 0.12
+colorFix.Brightness = 0.02
+
 atmosphere.Density = 0.3
 atmosphere.Haze = 1.2
 atmosphere.Color = Color3.fromRGB(199, 225, 255)
@@ -380,49 +410,86 @@ end
 local function buildPad(plot, kind, label, cost, x, z, color, padSize, onStep)
 	local ox = plot.originX
 	local width = padSize or 6
+	-- a flat green disc on the floor
 	local pad = part(plot.model, label .. "Pad", Vector3.new(0.12, width, width), CFrame.new(ox + x, 1.06, z) * CFrame.Angles(0, 0, math.pi / 2), color, { canCollide = false })
 	pad.Shape = Enum.PartType.Cylinder
 	pad:SetAttribute("Kind", kind)
 	pad:SetAttribute("Cost", cost)
+	local rim = part(plot.model, "Rim", Vector3.new(0.1, width + 0.7, width + 0.7), CFrame.new(ox + x, 1.03, z) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(31, 150, 84), { canCollide = false })
+	rim.Shape = Enum.PartType.Cylinder
 
-	-- small one line label
+	-- the label above it: the name, then a price pill
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(118, 24)
-	gui.StudsOffset = Vector3.new(0, 2.9, 0)
-	gui.MaxDistance = 70
+	gui.Size = UDim2.fromOffset(190, 64)
+	gui.StudsOffset = Vector3.new(0, 3.6, 0)
+	gui.MaxDistance = 90
 	gui.Adornee = pad
 	gui.Parent = pad
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundColor3 = Color3.fromRGB(16, 24, 40)
-	text.BackgroundTransparency = 0.2
-	text.TextColor3 = Color3.fromRGB(255, 255, 255)
-	text.Font = Enum.Font.GothamBold
-	text.TextScaled = true
-	text.TextWrapped = false
-	text.Parent = gui
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Size = UDim2.new(1, 0, 0, 28)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Text = label
+	nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	nameLabel.Font = Enum.Font.GothamBlack
+	nameLabel.TextSize = 20
+	nameLabel.TextStrokeTransparency = 0.3
+	nameLabel.Parent = gui
 
-	-- the red / green dot: green when you can buy it, red when you cannot
-	local dot = part(plot.model, "Dot", Vector3.new(1.3, 1.3, 1.3), CFrame.new(ox + x, 2.2, z), Color3.fromRGB(226, 85, 75), { canCollide = false })
-	dot.Shape = Enum.PartType.Ball
-	dot.Material = Enum.Material.Neon
+	local pill = Instance.new("Frame")
+	pill.AnchorPoint = Vector2.new(0.5, 0)
+	pill.Position = UDim2.new(0.5, 0, 0, 30)
+	pill.Size = UDim2.fromOffset(96, 28)
+	pill.BackgroundColor3 = Color3.fromRGB(46, 204, 113)
+	pill.BorderSizePixel = 0
+	pill.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = pill
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(24, 110, 62)
+	stroke.Thickness = 2
+	stroke.Parent = pill
+	local coin = Instance.new("TextLabel")
+	coin.Size = UDim2.fromOffset(22, 28)
+	coin.Position = UDim2.fromOffset(4, 0)
+	coin.BackgroundTransparency = 1
+	coin.Text = "$"
+	coin.TextColor3 = Color3.fromRGB(255, 255, 255)
+	coin.Font = Enum.Font.GothamBlack
+	coin.TextSize = 18
+	coin.Parent = pill
+	local priceText = Instance.new("TextLabel")
+	priceText.Size = UDim2.new(1, -28, 1, 0)
+	priceText.Position = UDim2.fromOffset(26, 0)
+	priceText.BackgroundTransparency = 1
+	priceText.Text = tostring(cost)
+	priceText.TextColor3 = Color3.fromRGB(255, 255, 255)
+	priceText.Font = Enum.Font.GothamBlack
+	priceText.TextSize = 16
+	priceText.TextXAlignment = Enum.TextXAlignment.Left
+	priceText.Parent = pill
 
 	local function refresh()
 		if cost > 0 then
-			text.Text = string.format("%s  $%d", label, cost)
+			nameLabel.Text = label
+			pill.Visible = true
+			priceText.Text = tostring(cost)
 		else
-			text.Text = label
+			nameLabel.Text = label
+			pill.Visible = (kind == "Shelf")
+			priceText.Text = "FREE"
 		end
 	end
 	refresh()
 
 	local entry = {
 		pad = pad,
-		text = text,
-		dot = dot,
+		text = nameLabel,
+		pill = pill,
 		refresh = refresh,
 		kind = kind,
 		cost = cost,
+		priceText = priceText,
 		canAfford = false,
 	}
 	entry.setAffordable = function(ok)
@@ -430,7 +497,8 @@ local function buildPad(plot, kind, label, cost, x, z, color, padSize, onStep)
 			return
 		end
 		entry.canAfford = ok
-		dot.Color = ok and Color3.fromRGB(46, 204, 113) or Color3.fromRGB(226, 85, 75)
+		pill.BackgroundColor3 = ok and Color3.fromRGB(46, 204, 113) or Color3.fromRGB(226, 85, 75)
+		stroke.Color = ok and Color3.fromRGB(24, 110, 62) or Color3.fromRGB(150, 40, 34)
 	end
 	plot.pads[#plot.pads + 1] = entry
 
@@ -618,14 +686,65 @@ local function buildPlot(slot)
 	-- the paying counter is part of the store, always there, on the left wall
 	buildTill(plot, -24, 8)
 
-	-- furniture: two display tables and two plants
-	for _, tx in ipairs({ -7, 7 }) do
-		part(model, "Table", Vector3.new(8, 1.2, 4), CFrame.new(originX + tx, 1.6, -10), Color3.fromRGB(214, 176, 128))
-		part(model, "TableTop", Vector3.new(8.4, 0.3, 4.4), CFrame.new(originX + tx, 2.35, -10), Color3.fromRGB(255, 240, 220), { canCollide = false })
-		for i = 1, 6 do
-			local pile = part(model, "Goods", Vector3.new(1.1, 1.1, 1.1), CFrame.new(originX + tx - 3 + (i - 1) * 1.2, 3.1, -10 + ((i % 2 == 0) and 0.8 or -0.8)), ITEM_COLORS[(i % #ITEM_COLORS) + 1], { canCollide = false })
-			pile.Shape = Enum.PartType.Ball
+	-- the cafe corner: wooden tables, chairs, plates, and people sitting at them
+	local function cafeTable(tx, tz, seed)
+		local top = part(model, "CafeTable", Vector3.new(8, 0.3, 6), CFrame.new(originX + tx, 2.6, tz), Color3.fromRGB(196, 128, 74))
+		top.Material = Enum.Material.Wood
+		for cx = 0, 3 do
+			for cz = 0, 2 do
+				if (cx + cz) % 2 == 0 then
+					part(model, "Cloth", Vector3.new(2, 0.06, 2), CFrame.new(originX + tx - 3 + cx * 2, 2.77, tz - 2 + cz * 2), Color3.fromRGB(255, 255, 255), { canCollide = false })
+				end
+			end
 		end
+		for _, lx in ipairs({ -3.4, 3.4 }) do
+			for _, lz in ipairs({ -2.4, 2.4 }) do
+				part(model, "TableLeg", Vector3.new(0.4, 2.4, 0.4), CFrame.new(originX + tx + lx, 1.2, tz + lz), Color3.fromRGB(150, 96, 54))
+			end
+		end
+		local seats = { { -2.6, -3.4, 0 }, { 2.6, -3.4, 0 }, { -2.6, 3.4, 0 }, { 2.6, 3.4, 0 } }
+		for index, seat in ipairs(seats) do
+			local sx = originX + tx + seat[1]
+			local sz = tz + seat[2]
+			part(model, "Chair", Vector3.new(2, 0.3, 2), CFrame.new(sx, 1.7, sz), Color3.fromRGB(170, 110, 62))
+			part(model, "Cushion", Vector3.new(1.8, 0.2, 1.8), CFrame.new(sx, 1.9, sz), Color3.fromRGB(226, 85, 75), { canCollide = false })
+			part(model, "ChairBack", Vector3.new(2, 2.2, 0.3), CFrame.new(sx, 2.8, sz + ((seat[2] > 0) and 0.9 or -0.9)), Color3.fromRGB(170, 110, 62))
+			for _, lx in ipairs({ -0.8, 0.8 }) do
+				for _, lz in ipairs({ -0.8, 0.8 }) do
+					part(model, "ChairLeg", Vector3.new(0.25, 1.6, 0.25), CFrame.new(sx + lx, 0.8, sz + lz), Color3.fromRGB(140, 88, 48))
+				end
+			end
+			-- plate, cutlery and a cup on the table in front of the seat
+			local px = originX + tx + seat[1] * 0.55
+			local pz = tz + seat[2] * 0.55
+			local plate = part(model, "Plate", Vector3.new(0.12, 1.8, 1.8), CFrame.new(px, 2.85, pz) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(255, 255, 255), { canCollide = false })
+			plate.Shape = Enum.PartType.Cylinder
+			part(model, "Fork", Vector3.new(0.08, 0.9, 0.16), CFrame.new(px - 1.2, 2.9, pz), Color3.fromRGB(206, 210, 218), { canCollide = false })
+			part(model, "Knife", Vector3.new(0.08, 0.9, 0.16), CFrame.new(px + 1.2, 2.9, pz), Color3.fromRGB(206, 210, 218), { canCollide = false })
+			local cup = part(model, "Cup", Vector3.new(0.9, 0.7, 0.9), CFrame.new(px + 0.9, 3.1, pz - 1.3), Color3.fromRGB(255, 255, 255), { canCollide = false })
+			cup.Shape = Enum.PartType.Cylinder
+			cup.CFrame = CFrame.new(px + 0.9, 3.1, pz - 1.3) * CFrame.Angles(0, 0, math.pi / 2)
+			-- a customer sitting there on two of the four chairs
+			if (index + seed) % 2 == 1 then
+				local shirt = (index % 2 == 0) and Color3.fromRGB(61, 139, 253) or Color3.fromRGB(255, 176, 46)
+				part(model, "GuestTorso", Vector3.new(2, 2, 1), CFrame.new(sx, 2.9, sz), shirt, { canCollide = false })
+				part(model, "GuestHead", Vector3.new(1.6, 1.5, 1.3), CFrame.new(sx, 4.6, sz), Color3.fromRGB(240, 200, 168), { canCollide = false })
+				part(model, "GuestHair", Vector3.new(1.7, 0.4, 1.4), CFrame.new(sx, 5.4, sz), Color3.fromRGB(42, 42, 42), { canCollide = false })
+			end
+		end
+	end
+
+	local CAFE = { { 6, -10, 1 }, { 17, -10, 2 }, { 6, -2, 3 }, { 17, -2, 4 } }
+	for _, spot in ipairs(CAFE) do
+		cafeTable(spot[1], spot[2], spot[3])
+	end
+
+	-- a display table with goods on the left
+	part(model, "Table", Vector3.new(8, 1.2, 4), CFrame.new(originX - 8, 1.6, -2), Color3.fromRGB(214, 176, 128))
+	part(model, "TableTop", Vector3.new(8.4, 0.3, 4.4), CFrame.new(originX - 8, 2.35, -2), Color3.fromRGB(255, 240, 220), { canCollide = false })
+	for i = 1, 6 do
+		local pile = part(model, "Goods", Vector3.new(1.1, 1.1, 1.1), CFrame.new(originX - 11 + (i - 1) * 1.2, 3.1, -2 + ((i % 2 == 0) and 0.8 or -0.8)), ITEM_COLORS[(i % #ITEM_COLORS) + 1], { canCollide = false })
+		pile.Shape = Enum.PartType.Ball
 	end
 	for _, px in ipairs({ -29, 29 }) do
 		part(model, "Pot", Vector3.new(2.6, 2.2, 2.6), CFrame.new(originX + px, 1.1, 18), Color3.fromRGB(196, 132, 86))
@@ -663,7 +782,9 @@ local function buildPlot(slot)
 				plot.ownerName = player.DisplayName
 				plot.signText.Text = string.upper(player.DisplayName) .. "'S SUPERMARKET"
 				entry.pad:Destroy()
-				entry.dot:Destroy()
+				if entry.dot then
+					entry.dot:Destroy()
+				end
 				popup(player, "Store claimed!")
 				if saveStore then
 					saveStore(player)
@@ -706,6 +827,12 @@ local function buildPlot(slot)
 	tree(model, originX + 34, -30, 0.95)
 	tree(model, originX - 52, 56, 0.85)
 	tree(model, originX + 52, 58, 0.9)
+	palm(model, originX - 30, 56, 1)
+	palm(model, originX + 30, 58, 1.05)
+	palm(model, originX - 62, 40, 0.9)
+	palm(model, originX + 62, 42, 0.95)
+	part(model, "Sand", Vector3.new(150, 0.3, 26), CFrame.new(originX, 0.05, 54), Color3.fromRGB(244, 222, 168), { canCollide = false })
+	part(model, "SandEdge", Vector3.new(150, 0.35, 2), CFrame.new(originX, 0.1, 66), Color3.fromRGB(230, 205, 150), { canCollide = false })
 
 	-- hedges along the plot edge
 	for _, hx in ipairs({ -56, -44, 44, 56 }) do
@@ -1995,6 +2122,10 @@ task.spawn(function()
 			for _, entry in ipairs(plot.pads) do
 				if entry.pad and entry.pad.Parent and entry.setAffordable then
 					local cost = entry.costOf and entry.costOf() or entry.cost
+					if entry.costOf and entry.priceText then
+						entry.cost = cost
+						entry.priceText.Text = (cost > 0) and tostring(cost) or "FREE"
+					end
 					local ok = (cost == 0) or (plot.owner ~= 0 and cash >= cost)
 					entry.setAffordable(ok)
 				end
