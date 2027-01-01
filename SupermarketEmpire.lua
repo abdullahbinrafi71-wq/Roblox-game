@@ -347,28 +347,34 @@ local function buildTill(plot, x, z)
 	return counter
 end
 
-local function buildPad(plot, kind, label, cost, x, z, color, padSize)
+local function buildPad(plot, kind, label, cost, x, z, color, padSize, onStep)
 	local ox = plot.originX
 	local width = padSize or 6
 	local pad = part(plot.model, label .. "Pad", Vector3.new(width, 0.4, width), CFrame.new(ox + x, 1.2, z), color)
 	pad:SetAttribute("Kind", kind)
 	pad:SetAttribute("Cost", cost)
 
+	-- small one line label
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(150, 34)
-	gui.StudsOffset = Vector3.new(0, 2.6, 0)
+	gui.Size = UDim2.fromOffset(118, 24)
+	gui.StudsOffset = Vector3.new(0, 3.5, 0)
 	gui.MaxDistance = 70
 	gui.Adornee = pad
 	gui.Parent = pad
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundColor3 = Color3.fromRGB(16, 24, 40)
-	text.BackgroundTransparency = 0.15
+	text.BackgroundTransparency = 0.2
 	text.TextColor3 = Color3.fromRGB(255, 255, 255)
 	text.Font = Enum.Font.GothamBold
 	text.TextScaled = true
 	text.TextWrapped = false
 	text.Parent = gui
+
+	-- the red / green dot: green when you can buy it, red when you cannot
+	local dot = part(plot.model, "Dot", Vector3.new(1.3, 1.3, 1.3), CFrame.new(ox + x, 2.9, z), Color3.fromRGB(226, 85, 75), { canCollide = false })
+	dot.Shape = Enum.PartType.Ball
+	dot.Material = Enum.Material.Neon
 
 	local function refresh()
 		if cost > 0 then
@@ -379,10 +385,43 @@ local function buildPad(plot, kind, label, cost, x, z, color, padSize)
 	end
 	refresh()
 
-	local prompt = promptOn(pad, (cost > 0) and string.format("%s  Rs %d", label, cost) or label, "", 0.3)
-	local entry = { pad = pad, text = text, refresh = refresh }
+	local entry = {
+		pad = pad,
+		text = text,
+		dot = dot,
+		refresh = refresh,
+		kind = kind,
+		cost = cost,
+		canAfford = false,
+	}
+	entry.setAffordable = function(ok)
+		if entry.canAfford == ok then
+			return
+		end
+		entry.canAfford = ok
+		dot.Color = ok and Color3.fromRGB(46, 204, 113) or Color3.fromRGB(226, 85, 75)
+	end
 	plot.pads[#plot.pads + 1] = entry
-	return prompt, entry
+
+	-- step on the pad and it buys, no key needed
+	local lastStep = 0
+	pad.Touched:Connect(function(hit)
+		local character = hit.Parent
+		local player = character and Players:GetPlayerFromCharacter(character)
+		if not player or plot.assigned ~= player.UserId then
+			return
+		end
+		local now = os.clock()
+		if now - lastStep < 0.8 then
+			return
+		end
+		lastStep = now
+		if onStep then
+			onStep(player, entry)
+		end
+	end)
+
+	return entry
 end
 
 local function makeStaff(plot, x, z, shirt, name)
@@ -499,29 +538,22 @@ local function buildPlot(slot)
 	}
 	for index, info in ipairs(row) do
 		local padX = -28.8 + (index - 1) * 7.2
-		local prompt, entry = buildPad(plot, info[1], info[2], info[3], padX, 18, info[4], 6)
-		if info[1] == "Claim" then
-			prompt.Triggered:Connect(function(player)
-				if plot.assigned ~= player.UserId then
-					return
-				end
+		local kind = info[1]
+		if kind == "Claim" then
+			buildPad(plot, kind, info[2], info[3], padX, 18, info[4], 6, function(player, entry)
 				if plot.owner == player.UserId then
-					return
-				end
-				if plot.owner ~= 0 then
-					entry.text.Text = "This store is taken"
-					task.delay(1.2, entry.refresh)
 					return
 				end
 				plot.owner = player.UserId
 				plot.ownerName = player.DisplayName
 				plot.signText.Text = string.upper(player.DisplayName) .. "'S SUPERMARKET"
 				entry.pad:Destroy()
+				entry.dot:Destroy()
 				popup(player, "Store claimed!")
 			end)
 		else
-			prompt.Triggered:Connect(function(player)
-				buy(plot, player, info[1])
+			buildPad(plot, kind, info[2], info[3], padX, 18, info[4], 6, function(player)
+				buy(plot, player, kind)
 			end)
 		end
 	end
@@ -644,34 +676,17 @@ end
 
 popup = function(player, text)
 	local hud = huds[player]
-	if not hud or not hud.popups then
+	if not hud or not hud.popupFrame then
 		return
 	end
-	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromOffset(170, 34)
-	frame.Position = UDim2.new(0.5, -110, 0.45, 0)
-	frame.BackgroundColor3 = COL.green
-	frame.BorderSizePixel = 0
-	frame.ZIndex = 40
-	frame.Parent = hud.popups
-	round(frame, 12)
-	outline(frame, Color3.fromRGB(31, 122, 53), 4)
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextColor3 = Color3.fromRGB(255, 255, 255)
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = 16
-	label.ZIndex = 41
-	label.Parent = frame
-	TweenService:Create(frame, TweenInfo.new(0.9), {
-		Position = UDim2.new(0.5, -110, 0.36, 0),
-		BackgroundTransparency = 1,
-	}):Play()
-	TweenService:Create(label, TweenInfo.new(0.9), { TextTransparency = 1 }):Play()
-	task.delay(1.1, function()
-		frame:Destroy()
+	hud.popupToken = (hud.popupToken or 0) + 1
+	local token = hud.popupToken
+	hud.popupLabel.Text = text
+	hud.popupFrame.Visible = true
+	task.delay(5, function()
+		if hud.popupToken == token then
+			hud.popupFrame.Visible = false
+		end
 	end)
 end
 
@@ -695,24 +710,24 @@ local function buildHud(player)
 	local top = Instance.new("Frame")
 	top.AnchorPoint = Vector2.new(0.5, 0)
 	top.Position = UDim2.new(0.5, 0, 0, 14)
-	top.Size = UDim2.fromOffset(330, 52)
+	top.Size = UDim2.fromOffset(296, 44)
 	top.BackgroundTransparency = 1
 	top.Parent = gui
 
 	local stars = Instance.new("Frame")
-	stars.Size = UDim2.fromOffset(112, 52)
+	stars.Size = UDim2.fromOffset(94, 44)
 	stars.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	stars.BorderSizePixel = 0
 	stars.Parent = top
-	round(stars, 16)
-	outline(stars, COL.ink, 4)
+	round(stars, 14)
+	outline(stars, COL.ink, 3)
 	local starIcons = Instance.new("TextLabel")
 	starIcons.Size = UDim2.new(0.5, 0, 1, -4)
 	starIcons.BackgroundTransparency = 1
 	starIcons.Text = "***"
 	starIcons.TextColor3 = COL.gold
 	starIcons.Font = Enum.Font.GothamBlack
-	starIcons.TextSize = 20
+	starIcons.TextSize = 15
 	starIcons.Parent = stars
 	local starNumber = Instance.new("TextLabel")
 	starNumber.Size = UDim2.new(0.5, 0, 1, 0)
@@ -721,21 +736,29 @@ local function buildHud(player)
 	starNumber.Text = "3.0"
 	starNumber.TextColor3 = COL.ink
 	starNumber.Font = Enum.Font.GothamBlack
-	starNumber.TextSize = 20
+	starNumber.TextSize = 16
 	starNumber.Parent = stars
 
 	local money = Instance.new("Frame")
-	money.Position = UDim2.fromOffset(124, 0)
-	money.Size = UDim2.fromOffset(206, 52)
+	money.Position = UDim2.fromOffset(104, 0)
+	money.Size = UDim2.fromOffset(192, 44)
 	money.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	money.BorderSizePixel = 0
 	money.Parent = top
-	round(money, 16)
-	outline(money, COL.ink, 4)
+	round(money, 14)
+	outline(money, COL.ink, 3)
+	local moneyGradient = Instance.new("UIGradient")
+	moneyGradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(226, 238, 255))
+	moneyGradient.Rotation = 90
+	moneyGradient.Parent = money
+	local starGradient = Instance.new("UIGradient")
+	starGradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 244, 214))
+	starGradient.Rotation = 90
+	starGradient.Parent = stars
 
 	local bill = Instance.new("Frame")
-	bill.Position = UDim2.fromOffset(6, 9)
-	bill.Size = UDim2.fromOffset(44, 32)
+	bill.Position = UDim2.fromOffset(5, 8)
+	bill.Size = UDim2.fromOffset(38, 28)
 	bill.BackgroundColor3 = COL.green
 	bill.BorderSizePixel = 0
 	bill.Parent = money
@@ -747,17 +770,21 @@ local function buildHud(player)
 	billText.Text = "Rs"
 	billText.TextColor3 = Color3.fromRGB(20, 92, 38)
 	billText.Font = Enum.Font.GothamBlack
-	billText.TextSize = 17
+	billText.TextSize = 15
 	billText.Parent = bill
+	local billGradient = Instance.new("UIGradient")
+	billGradient.Color = ColorSequence.new(Color3.fromRGB(126, 231, 168), Color3.fromRGB(47, 191, 113))
+	billGradient.Rotation = 90
+	billGradient.Parent = bill
 
 	local cashLabel = Instance.new("TextLabel")
-	cashLabel.Size = UDim2.new(1, -62, 1, 0)
-	cashLabel.Position = UDim2.fromOffset(56, 0)
+	cashLabel.Size = UDim2.new(1, -54, 1, 0)
+	cashLabel.Position = UDim2.fromOffset(48, 0)
 	cashLabel.BackgroundTransparency = 1
 	cashLabel.Text = "Rs " .. comma(START_CASH)
 	cashLabel.TextColor3 = COL.ink
 	cashLabel.Font = Enum.Font.GothamBlack
-	cashLabel.TextSize = 22
+	cashLabel.TextSize = 19
 	cashLabel.TextXAlignment = Enum.TextXAlignment.Left
 	cashLabel.Parent = money
 
@@ -788,12 +815,35 @@ local function buildHud(player)
 	popups.BackgroundTransparency = 1
 	popups.Parent = gui
 
+	local popupFrame = Instance.new("Frame")
+	popupFrame.Size = UDim2.fromOffset(148, 32)
+	popupFrame.Position = UDim2.new(0.5, -74, 0.42, 0)
+	popupFrame.BackgroundColor3 = COL.green
+	popupFrame.BorderSizePixel = 0
+	popupFrame.Visible = false
+	popupFrame.ZIndex = 40
+	popupFrame.Parent = popups
+	round(popupFrame, 12)
+	outline(popupFrame, Color3.fromRGB(31, 122, 53), 3)
+	local popupLabel = Instance.new("TextLabel")
+	popupLabel.Size = UDim2.fromScale(1, 1)
+	popupLabel.BackgroundTransparency = 1
+	popupLabel.Text = ""
+	popupLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	popupLabel.Font = Enum.Font.GothamBlack
+	popupLabel.TextSize = 16
+	popupLabel.ZIndex = 41
+	popupLabel.Parent = popupFrame
+
 	huds[player] = {
 		gui = gui,
 		cash = cashLabel,
 		stars = starNumber,
 		richest = richestLabel,
 		popups = popups,
+		popupFrame = popupFrame,
+		popupLabel = popupLabel,
+		popupToken = 0,
 	}
 end
 
@@ -1318,6 +1368,27 @@ task.spawn(function()
 	while true do
 		refreshBoard()
 		task.wait(2)
+	end
+end)
+
+-- every half second: green dot on everything the owner can afford, red on the rest
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		for _, plot in ipairs(plots) do
+			local cash = 0
+			if plot.owner ~= 0 then
+				local owner = Players:GetPlayerByUserId(plot.owner)
+				local value = owner and cashOf(owner)
+				cash = value and value.Value or 0
+			end
+			for _, entry in ipairs(plot.pads) do
+				if entry.pad and entry.pad.Parent and entry.setAffordable then
+					local ok = (entry.cost == 0) or (plot.owner ~= 0 and cash >= entry.cost)
+					entry.setAffordable(ok)
+				end
+			end
+		end
 	end
 end)
 
