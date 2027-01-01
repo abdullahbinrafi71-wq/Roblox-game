@@ -377,7 +377,7 @@ end
 local function buildPad(plot, kind, label, cost, x, z, color, padSize, onStep)
 	local ox = plot.originX
 	local width = padSize or 6
-	local pad = part(plot.model, label .. "Pad", Vector3.new(0.4, width, width), CFrame.new(ox + x, 1.2, z) * CFrame.Angles(0, 0, math.pi / 2), color)
+	local pad = part(plot.model, label .. "Pad", Vector3.new(0.12, width, width), CFrame.new(ox + x, 1.06, z) * CFrame.Angles(0, 0, math.pi / 2), color, { canCollide = false })
 	pad.Shape = Enum.PartType.Cylinder
 	pad:SetAttribute("Kind", kind)
 	pad:SetAttribute("Cost", cost)
@@ -385,7 +385,7 @@ local function buildPad(plot, kind, label, cost, x, z, color, padSize, onStep)
 	-- small one line label
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(118, 24)
-	gui.StudsOffset = Vector3.new(0, 3.5, 0)
+	gui.StudsOffset = Vector3.new(0, 2.9, 0)
 	gui.MaxDistance = 70
 	gui.Adornee = pad
 	gui.Parent = pad
@@ -400,7 +400,7 @@ local function buildPad(plot, kind, label, cost, x, z, color, padSize, onStep)
 	text.Parent = gui
 
 	-- the red / green dot: green when you can buy it, red when you cannot
-	local dot = part(plot.model, "Dot", Vector3.new(1.3, 1.3, 1.3), CFrame.new(ox + x, 2.9, z), Color3.fromRGB(226, 85, 75), { canCollide = false })
+	local dot = part(plot.model, "Dot", Vector3.new(1.3, 1.3, 1.3), CFrame.new(ox + x, 2.2, z), Color3.fromRGB(226, 85, 75), { canCollide = false })
 	dot.Shape = Enum.PartType.Ball
 	dot.Material = Enum.Material.Neon
 
@@ -687,19 +687,66 @@ local function buildPlot(slot)
 		end
 	end
 
-	-- this plot's own grass, path, trees and fence
-	part(model, "Grass", Vector3.new(170, 2, 170), CFrame.new(originX, -1.2, 8), COL.grass)
-	part(model, "Path", Vector3.new(16, 0.6, 66), CFrame.new(originX, 0.1, 34), COL.path, { canCollide = false })
-	tree(model, originX - 36, 32, 1)
-	tree(model, originX + 36, 32, 1)
-	tree(model, originX - 32, -28, 0.9)
-	tree(model, originX + 32, -28, 0.9)
-	for i = -3, 3 do
-		if math.abs(i) > 1 then
-			part(model, "FencePost", Vector3.new(1.4, 5, 1.4), CFrame.new(originX + i * 14, 2.5, 50), COL.fence)
+	-- the plot outside: grass, pavement, path, trees, hedges, fence, lamp
+	local grass = part(model, "Grass", Vector3.new(180, 2, 180), CFrame.new(originX, -1.2, 10), COL.grass)
+	grass.Material = Enum.Material.Grass
+	part(model, "Pavement", Vector3.new(70, 0.5, 18), CFrame.new(originX, 0.55, 32), Color3.fromRGB(206, 208, 214), { canCollide = false })
+	part(model, "Kerb", Vector3.new(70, 0.9, 1.2), CFrame.new(originX, 0.45, 41), Color3.fromRGB(176, 178, 186), { canCollide = false })
+	part(model, "Path", Vector3.new(14, 0.5, 70), CFrame.new(originX, 0.3, 44), COL.path, { canCollide = false })
+	for _, tx in ipairs({ -38, 38 }) do
+		part(model, "PathEdge", Vector3.new(1, 0.3, 70), CFrame.new(originX + tx, 0.6, 44), Color3.fromRGB(226, 214, 178), { canCollide = false })
+	end
+
+	tree(model, originX - 40, 30, 1.15)
+	tree(model, originX + 40, 30, 1.15)
+	tree(model, originX - 34, -30, 0.95)
+	tree(model, originX + 34, -30, 0.95)
+	tree(model, originX - 52, 56, 0.85)
+	tree(model, originX + 52, 58, 0.9)
+
+	-- hedges along the plot edge
+	for _, hx in ipairs({ -56, -44, 44, 56 }) do
+		local hedge = part(model, "Hedge", Vector3.new(10, 3.4, 6), CFrame.new(originX + hx, 1.7, 48), Color3.fromRGB(52, 160, 84))
+		hedge.Material = Enum.Material.Grass
+	end
+
+	-- a white fence with two rails and a lamp
+	for i = -5, 5 do
+		local fx = i * 11
+		if math.abs(fx) > 8 then
+			part(model, "FencePost", Vector3.new(1.2, 6, 1.2), CFrame.new(originX + fx, 3, 62), COL.fence)
 		end
 	end
-	part(model, "FenceRail", Vector3.new(84, 0.8, 0.8), CFrame.new(originX, 3.6, 50), COL.fence, { canCollide = false })
+	part(model, "FenceRailTop", Vector3.new(120, 0.7, 0.7), CFrame.new(originX, 4.6, 62), COL.fence, { canCollide = false })
+	part(model, "FenceRailMid", Vector3.new(120, 0.7, 0.7), CFrame.new(originX, 2.6, 62), COL.fence, { canCollide = false })
+
+	local lampPost = part(model, "LampPost", Vector3.new(1.2, 14, 1.2), CFrame.new(originX - 26, 7, 36), Color3.fromRGB(58, 66, 84))
+	local lampHead = part(model, "LampHead", Vector3.new(3, 1.4, 3), CFrame.new(originX - 26, 14.4, 36), Color3.fromRGB(255, 244, 200), { canCollide = false })
+	lampHead.Material = Enum.Material.Neon
+	local lampLight = Instance.new("PointLight")
+	lampLight.Color = Color3.fromRGB(255, 240, 200)
+	lampLight.Range = 26
+	lampLight.Brightness = 1.4
+	lampLight.Parent = lampHead
+
+	-- the plot sign out by the road
+	local plotSign = part(model, "PlotSign", Vector3.new(16, 6, 0.6), CFrame.new(originX, 9, 52), COL.awning, { canCollide = false })
+	local signGui2 = Instance.new("SurfaceGui")
+	signGui2.Face = Enum.NormalId.Back
+	signGui2.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	signGui2.PixelsPerStud = 16
+	signGui2.Adornee = plotSign
+	signGui2.Parent = plotSign
+	local signLabel = Instance.new("TextLabel")
+	signLabel.Size = UDim2.fromScale(1, 1)
+	signLabel.BackgroundTransparency = 1
+	signLabel.Text = "SUPERMARKET\nEMPIRE"
+	signLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	signLabel.Font = Enum.Font.GothamBlack
+	signLabel.TextScaled = true
+	signLabel.Parent = signGui2
+	part(model, "SignLegLeft", Vector3.new(0.8, 8, 0.8), CFrame.new(originX - 6, 4, 52), Color3.fromRGB(58, 66, 84))
+	part(model, "SignLegRight", Vector3.new(0.8, 8, 0.8), CFrame.new(originX + 6, 4, 52), Color3.fromRGB(58, 66, 84))
 
 	-- the richest board for this plot
 	local post = part(model, "BoardPost", Vector3.new(1.4, 13, 1.4), CFrame.new(originX + 26, 6.5, 40), COL.ink)
