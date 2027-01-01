@@ -279,7 +279,9 @@ local function refreshShelf(shelf)
 	local level = shelf.plot.priceLevel or 1
 	local price = math.floor(shelf.price * level)
 	local shown = math.clamp(shelf.stock / shelf.maxStock, 0, 1)
-	shelf.label.Text = string.format("%s  -  $%d\n%d / %d in stock", shelf.item.Name, price, shelf.stock, shelf.maxStock)
+	if shelf.label then
+		shelf.label.Text = string.format("%s  -  $%d", shelf.item.Name, price)
+	end
 	if shelf.prompt then
 		shelf.prompt.ActionText = string.format("Restock  $%d", shelf.restockCost)
 	end
@@ -351,8 +353,7 @@ local function buildShelf(plot, itemIndex, x, z, facing, baseY)
 		plot = plot,
 	}
 
-	local label = billboard(body, UDim2.fromOffset(200, 72), Vector3.new(0, 3.6, 0))
-	shelf.label = label
+	shelf.label = nil
 	shelf.refresh = refreshShelf
 
 	shelf.prompt = nil
@@ -1569,10 +1570,22 @@ local function serve(plot, model)
 		return
 	end
 
-	local door = Vector3.new(plot.originX + math.random(-6, 6), 3, 27)
-	while model.Parent and not walkTo(model, door) do end
-	local shelfSpot = Vector3.new(plot.originX + (shelf.body.Position.X - plot.originX), 3, shelf.body.Position.Z + 4.5)
-	while model.Parent and not walkTo(model, shelfSpot) do end
+	local function walk(point)
+		while model.Parent and not walkTo(model, point) do end
+		return model.Parent ~= nil
+	end
+
+	local lane = Vector3.new(plot.originX - 13, 3, 14)
+	if not walk(Vector3.new(plot.originX + math.random(-6, 6), 3, 27)) then
+		return
+	end
+	if not walk(lane) then
+		return
+	end
+	local shelfSpot = Vector3.new(shelf.body.Position.X, 3, shelf.body.Position.Z + 4.5)
+	if not walk(shelfSpot) then
+		return
+	end
 
 	task.wait(BROWSE_TIME)
 	if not model.Parent then
@@ -1594,9 +1607,13 @@ local function serve(plot, model)
 		model:Destroy()
 		return
 	end
+	-- back out to the lane first, then along the customer side of the counter
+	if not walk(lane) then
+		return
+	end
 	table.insert(till.queue, model)
 	local slot = #till.queue - 1
-	local spot = Vector3.new(till.part.Position.X, 3, till.part.Position.Z + 4 + slot * 3)
+	local spot = Vector3.new(till.part.Position.X, 3, till.part.Position.Z + 4.5 + slot * 3)
 	while model.Parent and not walkTo(model, spot) do end
 
 	while model.Parent and till.queue[1] ~= model do
