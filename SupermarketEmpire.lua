@@ -277,9 +277,9 @@ local function planter(parent, x, z)
 end
 
 Lighting.ClockTime = 13.5
-Lighting.Brightness = 2.4
-Lighting.OutdoorAmbient = Color3.fromRGB(190, 214, 236)
-Lighting.Ambient = Color3.fromRGB(150, 158, 172)
+Lighting.Brightness = 2.0
+Lighting.OutdoorAmbient = Color3.fromRGB(172, 200, 228)
+Lighting.Ambient = Color3.fromRGB(112, 120, 134)
 Lighting.FogEnd = 2000
 local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 if not atmosphere then
@@ -291,9 +291,9 @@ if not colorFix then
 	colorFix = Instance.new("ColorCorrectionEffect")
 	colorFix.Parent = Lighting
 end
-colorFix.Saturation = 0.3
-colorFix.Contrast = 0.12
-colorFix.Brightness = 0.02
+colorFix.Saturation = 0.24
+colorFix.Contrast = 0.07
+colorFix.Brightness = 0
 
 atmosphere.Density = 0.3
 atmosphere.Haze = 1.2
@@ -663,12 +663,12 @@ local function buildPlot(slot)
 	for i = 1, 6 do
 		local lx = -20 + ((i - 1) % 3) * 20
 		local lz = (i <= 3) and -9 or 9
-		local panel = part(model, "CeilingLight", Vector3.new(12, 0.3, 2.6), CFrame.new(originX + lx, 12.3, lz), Color3.fromRGB(255, 250, 232), { canCollide = false })
+		local panel = part(model, "CeilingLight", Vector3.new(12, 0.3, 2.6), CFrame.new(originX + lx, 12.3, lz), Color3.fromRGB(246, 240, 220), { canCollide = false })
 		panel.Material = Enum.Material.Neon
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(255, 244, 214)
-		light.Range = 36
-		light.Brightness = 2.2
+		light.Range = 30
+		light.Brightness = 0.9
 		light.Shadows = false
 		light.Parent = panel
 	end
