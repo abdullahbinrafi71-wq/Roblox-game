@@ -1226,8 +1226,22 @@ task.spawn(function()
 				if plot.hasBakery then
 					build = build + 1
 				end
-				local interval = math.max(1.4, 9 - build * 0.9)
-				local limit = math.min(6, 1 + math.floor(build / 2))
+				-- and richer owners pull in more shoppers too, in steps
+				local wealth = 0
+				local owner = Players:GetPlayerByUserId(plot.owner)
+				local cash = owner and cashOf(owner)
+				local money = cash and cash.Value or 0
+				if money >= 20000 then
+					wealth = 3
+				elseif money >= 8000 then
+					wealth = 2
+				elseif money >= 3000 then
+					wealth = 1
+				elseif money >= 1000 then
+					wealth = 0.5
+				end
+				local interval = math.max(1.2, 9 - build * 0.9 - wealth * 1.5)
+				local limit = math.min(7, 1 + math.floor(build / 2) + ((wealth >= 2) and 1 or 0))
 				local now = os.clock()
 				if plot.shoppers < limit and now >= (plot.nextShopper or 0) then
 					plot.nextShopper = now + interval
