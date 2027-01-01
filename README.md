@@ -39,7 +39,7 @@ That is the whole setup. One script, one paste.
   - Inside on the right: **Build Shelf** Rs 150, **Build Till** Rs 500, **Hire Cashier** Rs 800 (the queue moves twice as fast), **Hire Stocker** Rs 800 (the emptiest shelf refills itself every 8 seconds).
   - Outside the door: **Price Upgrade** Rs 750 up to level 4, **Parking** Rs 2,500 (a lot and more shoppers), **Bakery** Rs 3,000 (bread and cake, the two best items), **Second Floor** Rs 5,000 (two more shelves upstairs).
 - Up to 6 shelves and 5 tills per store.
-- Shoppers arrive slowly when the store is small and faster as you build: one shelf and one till means a shopper every 7 seconds or so, a full store with the bakery and parking means a steady rush. It never floods at the start.
+- Shoppers arrive slowly when the store is small and faster as it grows. Two things speed them up: the build (every shelf, till, bakery and parking spot adds shoppers) and your wealth (Rs 1,000, Rs 3,000, Rs 8,000 and Rs 20,000 each step the pace up). One shelf and one till means a shopper every 7 seconds or so; a full store with money in the bank is a steady rush. It never floods at the start.
 - The board beside your store lists the five richest owners and the best store on the server. The line at the bottom of the screen always shows who is richest.
 
 ## If something goes wrong
