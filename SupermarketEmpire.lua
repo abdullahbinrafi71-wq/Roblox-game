@@ -47,12 +47,12 @@ local SHELF_SLOTS = {
 	{ 22, -18, 1 },
 	{ -22, -8, 1 },
 }
+-- extra tills go on the right side of the store
 local TILL_SLOTS = {
-	{ -20, 12 },
-	{ 0, 12 },
-	{ 20, 12 },
-	{ -26, 4 },
-	{ -26, -6 },
+	{ 12, 4 },
+	{ 22, 4 },
+	{ 12, -4 },
+	{ 22, -4 },
 }
 
 local WALK_SPEED = 11
@@ -612,15 +612,15 @@ local function buildPlot(slot)
 	planter(model, originX + 12, 29)
 
 	-- one tidy row of pads just inside the door, one pad per purchase
-	-- the paying counter is part of the store, always there
-	buildTill(plot, 0, 12)
+	-- the paying counter is part of the store, always there, on the left wall
+	buildTill(plot, -24, 8)
 
 	-- furniture: two display tables and two plants
 	for _, tx in ipairs({ -7, 7 }) do
-		part(model, "Table", Vector3.new(8, 1.2, 4), CFrame.new(originX + tx, 1.6, -4), Color3.fromRGB(214, 176, 128))
-		part(model, "TableTop", Vector3.new(8.4, 0.3, 4.4), CFrame.new(originX + tx, 2.35, -4), Color3.fromRGB(255, 240, 220), { canCollide = false })
+		part(model, "Table", Vector3.new(8, 1.2, 4), CFrame.new(originX + tx, 1.6, -10), Color3.fromRGB(214, 176, 128))
+		part(model, "TableTop", Vector3.new(8.4, 0.3, 4.4), CFrame.new(originX + tx, 2.35, -10), Color3.fromRGB(255, 240, 220), { canCollide = false })
 		for i = 1, 6 do
-			local pile = part(model, "Goods", Vector3.new(1.1, 1.1, 1.1), CFrame.new(originX + tx - 3 + (i - 1) * 1.2, 3.1, -4 + ((i % 2 == 0) and 0.8 or -0.8)), ITEM_COLORS[(i % #ITEM_COLORS) + 1], { canCollide = false })
+			local pile = part(model, "Goods", Vector3.new(1.1, 1.1, 1.1), CFrame.new(originX + tx - 3 + (i - 1) * 1.2, 3.1, -10 + ((i % 2 == 0) and 0.8 or -0.8)), ITEM_COLORS[(i % #ITEM_COLORS) + 1], { canCollide = false })
 			pile.Shape = Enum.PartType.Ball
 		end
 	end
@@ -631,23 +631,23 @@ local function buildPlot(slot)
 	end
 
 	-- the stock phone on the wall next to the paying counter
-	local phone = part(model, "StockPhone", Vector3.new(1.4, 2.2, 0.8), CFrame.new(originX + 7, 4.2, 13.6), COL.ink, { canCollide = false })
-	part(model, "PhoneScreen", Vector3.new(1.0, 1.2, 0.2), CFrame.new(originX + 7, 4.4, 13.2), Color3.fromRGB(120, 220, 255), { canCollide = false })
+	local phone = part(model, "StockPhone", Vector3.new(1.4, 2.2, 0.8), CFrame.new(originX - 16, 4.2, 9.6), COL.ink, { canCollide = false })
+	part(model, "PhoneScreen", Vector3.new(1.0, 1.2, 0.2), CFrame.new(originX - 16, 4.4, 9.2), Color3.fromRGB(120, 220, 255), { canCollide = false })
 	local phonePrompt = promptOn(phone, "Order stock", "Stock phone", 0.2)
 	plot.phonePrompt = phonePrompt
 
 	-- pads: circles spread around the entrance
 	local row = {
 		{ "Claim", "Claim this store", 0, COL.claim, -12, 20 },
-		{ "Shelf", "Shelf", 0, COL.pad, 0, 20 },
-		{ "Till", "Till", TILL_COST, COL.pad, 12, 20 },
-		{ "Cashier", "Cashier", CASHIER_COST, COL.staffPad, -20, 14 },
-		{ "Stocker", "Stocker", STOCKER_COST, COL.staffPad, 20, 14 },
-		{ "PriceUpgrade", "Price Up", PRICE_COST, COL.upgrade, -20, 6 },
-		{ "Parking", "Parking", PARKING_COST, COL.pad, 20, 6 },
-		{ "Bakery", "Bakery", BAKERY_COST, COL.pad, -8, 8 },
-		{ "SecondFloor", "2nd Floor", FLOOR_COST, COL.pad, 8, 8 },
-		{ "Stock", "Order stock", 0, COL.pad, 24, 20 },
+		{ "Shelf", "Shelf", 0, COL.pad, -1, 20 },
+		{ "Till", "Till", TILL_COST, COL.pad, 10, 20 },
+		{ "Cashier", "Cashier", CASHIER_COST, COL.staffPad, -12, 12 },
+		{ "Stocker", "Stocker", STOCKER_COST, COL.staffPad, -1, 12 },
+		{ "PriceUpgrade", "Price Up", PRICE_COST, COL.upgrade, 10, 12 },
+		{ "Parking", "Parking", PARKING_COST, COL.pad, 21, 12 },
+		{ "Bakery", "Bakery", BAKERY_COST, COL.pad, -12, 4 },
+		{ "SecondFloor", "2nd Floor", FLOOR_COST, COL.pad, -1, 4 },
+		{ "Stock", "Order stock", 0, COL.pad, 21, 20 },
 	}
 	for _, info in ipairs(row) do
 		local kind = info[1]
@@ -1387,7 +1387,7 @@ buy = function(plot, player, kind, free, silent)
 		end
 		plot.hasCashier = true
 		plot.extras = plot.extras + 1
-		makeStaff(plot, 0, 9.8, Color3.fromRGB(34, 48, 74), "CashierFigure")
+		makeStaff(plot, -24, 6.2, Color3.fromRGB(34, 48, 74), "CashierFigure")
 		bought("Cashier hired - the line moves faster")
 	elseif kind == "Stocker" then
 		if plot.hasStocker then
