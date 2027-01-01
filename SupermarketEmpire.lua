@@ -245,7 +245,7 @@ atmosphere.Color = Color3.fromRGB(199, 225, 255)
 -- 4. Plots, shelves and tills
 -- ===========================================================
 local plots = {}
-local buy, popup
+local buy, popup, saveStore
 
 local function refreshShelf(shelf)
 	local level = shelf.plot.priceLevel or 1
@@ -550,6 +550,9 @@ local function buildPlot(slot)
 				entry.pad:Destroy()
 				entry.dot:Destroy()
 				popup(player, "Store claimed!")
+				if saveStore then
+					saveStore(player)
+				end
 			end)
 		else
 			buildPad(plot, kind, info[2], info[3], padX, 18, info[4], 6, function(player)
@@ -878,6 +881,100 @@ local function removePlot(plot)
 	plot.model:Destroy()
 end
 
+-- ===========================================================
+-- the store itself is saved too, so it is still there next session
+-- ===========================================================
+local storeStore = nil
+local okStore, storeResult = pcall(function()
+	return DataStoreService:GetDataStore("SupermarketEmpire_Store_v1")
+end)
+if okStore then
+	storeStore = storeResult
+end
+
+local function storeSnapshot(plot)
+	return {
+		claimed = plot.owner ~= 0,
+		shelves = #plot.shelves,
+		tills = #plot.tills,
+		cashier = plot.hasCashier,
+		stocker = plot.hasStocker,
+		priceLevel = plot.priceLevel,
+		parking = plot.hasParking,
+		bakery = plot.hasBakery,
+		secondFloor = plot.hasSecondFloor,
+	}
+end
+
+saveStore = function(player)
+	if not storeStore then
+		return
+	end
+	local plot = plotOfPlayer(player)
+	if not plot then
+		return
+	end
+	local data = storeSnapshot(plot)
+	pcall(function()
+		storeStore:SetAsync("store_" .. player.UserId, data)
+	end)
+end
+
+local function rebuildStore(player, plot)
+	if not storeStore then
+		return
+	end
+	while not buy do
+		task.wait()
+	end
+	local okLoad, data = pcall(function()
+		return storeStore:GetAsync("store_" .. player.UserId)
+	end)
+	if not okLoad or type(data) ~= "table" or not data.claimed then
+		return
+	end
+
+	plot.owner = player.UserId
+	plot.ownerName = player.DisplayName
+	plot.signText.Text = string.upper(player.DisplayName) .. "'S SUPERMARKET"
+	for _, entry in ipairs(plot.pads) do
+		if entry.kind == "Claim" then
+			if entry.pad then
+				entry.pad:Destroy()
+			end
+			if entry.dot then
+				entry.dot:Destroy()
+			end
+		end
+	end
+
+	for _ = 1, math.min(tonumber(data.shelves) or 0, 4) do
+		buy(plot, player, "Shelf", true, true)
+	end
+	if data.bakery then
+		buy(plot, player, "Bakery", true, true)
+	end
+	for _ = 1, math.min(tonumber(data.tills) or 0, MAX_TILLS) do
+		buy(plot, player, "Till", true, true)
+	end
+	if data.cashier then
+		buy(plot, player, "Cashier", true, true)
+	end
+	if data.stocker then
+		buy(plot, player, "Stocker", true, true)
+	end
+	for _ = 2, math.min(tonumber(data.priceLevel) or 1, MAX_PRICE_LEVEL) do
+		buy(plot, player, "PriceUpgrade", true, true)
+	end
+	if data.parking then
+		buy(plot, player, "Parking", true, true)
+	end
+	if data.secondFloor then
+		buy(plot, player, "SecondFloor", true, true)
+	end
+	print("[Supermarket Empire] store restored for " .. player.Name)
+end
+
 local function onPlayerAdded(player)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
@@ -894,6 +991,10 @@ local function onPlayerAdded(player)
 	local plot = buildPlot(takeSlot())
 	plot.assigned = player.UserId
 	plot.ownerName = player.DisplayName
+
+	task.spawn(function()
+		rebuildStore(player, plot)
+	end)
 
 	local function placeCharacter(character)
 		local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -924,6 +1025,7 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 Players.PlayerRemoving:Connect(function(player)
 	saveCash(player)
+	saveStore(player)
 	local plot = plotOfPlayer(player)
 	if plot then
 		removePlot(plot)
@@ -933,6 +1035,7 @@ end)
 game:BindToClose(function()
 	for _, player in ipairs(Players:GetPlayers()) do
 		saveCash(player)
+		saveStore(player)
 	end
 end)
 
@@ -958,14 +1061,23 @@ local function nearestPad(plot, kind)
 	return nil
 end
 
-buy = function(plot, player, kind)
+buy = function(plot, player, kind, free, silent)
 	local entry = nearestPad(plot, kind)
 	local function say(text)
+		if silent then
+			return
+		end
 		if entry then
 			entry.text.Text = text
 			task.delay(1.6, entry.refresh)
 		end
 		popup(player, text)
+	end
+	local function bought(text)
+		if not free then
+			saveStore(player)
+		end
+		say(text)
 	end
 
 	if plot.owner == 0 then
@@ -982,7 +1094,7 @@ buy = function(plot, player, kind)
 			say("No room for more shelves")
 			return
 		end
-		if not spend(player, SHELF_COST) then
+		if not (free or spend(player, SHELF_COST)) then
 			say("Not enough cash")
 			return
 		end
@@ -993,20 +1105,20 @@ buy = function(plot, player, kind)
 			itemIndex = (index == 5) and 5 or 6
 		end
 		buildShelf(plot, itemIndex, slot[1], slot[2], slot[3])
-		say("Shelf built - hold E at it to stock it")
+		bought("Shelf built - hold E at it to stock it")
 		return
 	elseif kind == "Till" then
 		if #plot.tills >= MAX_TILLS then
 			say("No room for more tills")
 			return
 		end
-		if not spend(player, TILL_COST) then
+		if not (free or spend(player, TILL_COST)) then
 			say("Not enough cash")
 			return
 		end
 		local slot = TILL_SLOTS[#plot.tills + 1]
 		buildTill(plot, slot[1], slot[2])
-		say("Till built")
+		bought("Till built")
 		return
 	elseif kind == "Cashier" then
 		if plot.hasCashier then
@@ -1017,20 +1129,20 @@ buy = function(plot, player, kind)
 			say("Build a till first")
 			return
 		end
-		if not spend(player, CASHIER_COST) then
+		if not (free or spend(player, CASHIER_COST)) then
 			say("Not enough cash")
 			return
 		end
 		plot.hasCashier = true
 		plot.extras = plot.extras + 1
 		makeStaff(plot, 0, 9.8, Color3.fromRGB(34, 48, 74), "CashierFigure")
-		say("Cashier hired - the line moves faster")
+		bought("Cashier hired - the line moves faster")
 	elseif kind == "Stocker" then
 		if plot.hasStocker then
 			say("You already have a stocker")
 			return
 		end
-		if not spend(player, STOCKER_COST) then
+		if not (free or spend(player, STOCKER_COST)) then
 			say("Not enough cash")
 			return
 		end
@@ -1053,13 +1165,13 @@ buy = function(plot, player, kind)
 				end
 			end
 		end)
-		say("Stocker hired - shelves refill themselves")
+		bought("Stocker hired - shelves refill themselves")
 	elseif kind == "PriceUpgrade" then
 		if plot.priceLevel >= MAX_PRICE_LEVEL then
 			say("Prices are maxed out")
 			return
 		end
-		if not spend(player, PRICE_COST) then
+		if not (free or spend(player, PRICE_COST)) then
 			say("Not enough cash")
 			return
 		end
@@ -1068,13 +1180,13 @@ buy = function(plot, player, kind)
 		for _, shelf in ipairs(plot.shelves) do
 			refreshShelf(shelf)
 		end
-		say("Prices up - level " .. plot.priceLevel)
+		bought("Prices up - level " .. plot.priceLevel)
 	elseif kind == "Parking" then
 		if plot.hasParking then
 			say("Parking already built")
 			return
 		end
-		if not spend(player, PARKING_COST) then
+		if not (free or spend(player, PARKING_COST)) then
 			say("Not enough cash")
 			return
 		end
@@ -1083,13 +1195,13 @@ buy = function(plot, player, kind)
 		part(plot.model, "ParkingLot", Vector3.new(40, 1, 24), CFrame.new(plot.originX, 0.5, 42), Color3.fromRGB(70, 78, 92))
 		part(plot.model, "ParkingLine", Vector3.new(2, 0.2, 10), CFrame.new(plot.originX - 10, 1.1, 42), Color3.fromRGB(240, 240, 240), { canCollide = false })
 		part(plot.model, "ParkingLine2", Vector3.new(2, 0.2, 10), CFrame.new(plot.originX + 10, 1.1, 42), Color3.fromRGB(240, 240, 240), { canCollide = false })
-		say("Parking open - more shoppers")
+		bought("Parking open - more shoppers")
 	elseif kind == "Bakery" then
 		if plot.hasBakery then
 			say("Bakery already open")
 			return
 		end
-		if not spend(player, BAKERY_COST) then
+		if not (free or spend(player, BAKERY_COST)) then
 			say("Not enough cash")
 			return
 		end
@@ -1103,13 +1215,13 @@ buy = function(plot, player, kind)
 		if #plot.shelves < 6 then
 			buildShelf(plot, 6, sixth[1], sixth[2], sixth[3])
 		end
-		say("Bakery open - bread and cake")
+		bought("Bakery open - bread and cake")
 	elseif kind == "SecondFloor" then
 		if plot.hasSecondFloor then
 			say("Second floor already built")
 			return
 		end
-		if not spend(player, FLOOR_COST) then
+		if not (free or spend(player, FLOOR_COST)) then
 			say("Not enough cash")
 			return
 		end
@@ -1118,7 +1230,7 @@ buy = function(plot, player, kind)
 		part(plot.model, "SecondFloor", Vector3.new(64, 1, 48), CFrame.new(plot.originX, 12.5, 0), COL.floor)
 		buildShelf(plot, 3, -14, -8, 1, 13)
 		buildShelf(plot, 4, 14, -8, 1, 13)
-		say("Second floor open")
+		bought("Second floor open")
 	end
 end
 
