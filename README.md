@@ -30,15 +30,16 @@ That is the whole setup. One script, one paste.
 
 ## How to play it
 
-- You spawn in front of your own empty store. Stand on the small orange **Claim this store** pad at the door and hold **E**. The sign above the door changes to your name and the pad disappears.
-- You start with **Rs 1,000**. The store is empty, so build it: just inside the door there is one tidy row of pads, each with a small label and its price. Stand on **Shelf  Rs 150** and hold **E**. A shelf appears.
-- Buy a **Build Till** (Rs 500) the same way. Shoppers only arrive once you have a stocked shelf and a till.
-- Walk to a shelf, hold **E** to restock it. It costs Rs 20 to Rs 60 depending on the item, and a new shelf arrives lightly stocked.
+- You spawn in front of your own empty store. Walk onto the small orange **Claim this store** pad at the door. It buys on touch, no key needed: the sign above the door changes to your name and the pad disappears.
+- You start with **Rs 1,000**. The store is empty, so build it: just inside the door there is one tidy row of pads, each with a small label, its price, and a dot that is green when you can afford it and red when you cannot. Step on **Shelf  Rs 150**. A shelf appears.
+- Step on **Till  Rs 500** the same way. Shoppers only arrive once you have a stocked shelf and a till. Nothing needs a key press: stepping on a pad buys it.
+- Walk to a shelf and hold **E** to restock it (only shelves use a key; pads buy on touch). It costs Rs 20 to Rs 60 depending on the item, and a new shelf arrives lightly stocked.
 - Shoppers walk in, take an item, queue at a till and pay you. A green `+Rs` pops up.
-- Everything is bought on one row of pads just inside the door, left to right: **Claim**, **Shelf Rs 150**, **Till Rs 500**, **Cashier Rs 800**, **Stocker Rs 800**, **Price Up Rs 750** (up to level 4), **Parking Rs 2,500** (a lot and more shoppers), **Bakery Rs 3,000** (bread and cake, the two best items), **2nd Floor Rs 5,000** (two more shelves upstairs). Stand on a pad and hold **E**.
+- Everything is bought on one row of pads just inside the door, left to right: **Claim**, **Shelf Rs 150**, **Till Rs 500**, **Cashier Rs 800**, **Stocker Rs 800**, **Price Up Rs 750** (up to level 4), **Parking Rs 2,500** (a lot and more shoppers), **Bakery Rs 3,000** (bread and cake, the two best items), **2nd Floor Rs 5,000** (two more shelves upstairs). Step on a pad to buy it.
 - Up to 6 shelves and 5 tills per store.
 - Shoppers arrive slowly when the store is small and faster as it grows. Two things speed them up: the build (every shelf, till, bakery and parking spot adds shoppers) and your wealth (Rs 1,000, Rs 3,000, Rs 8,000 and Rs 20,000 each step the pace up). One shelf and one till means a shopper every 7 seconds or so; a full store with money in the bank is a steady rush. It never floods at the start.
-- The board beside your store lists the five richest owners and the best store on the server. The line at the bottom of the screen always shows who is richest.
+- The board beside your store lists the five richest owners and the best store on the server.
+- Your store is saved: shelves, tills, cashier, stocker, price level, parking, bakery, second floor and your cash all come back the next time you join. A brand new player starts with an empty store. The line at the bottom of the screen always shows who is richest.
 
 ## If something goes wrong
 
@@ -51,7 +52,7 @@ That is the whole setup. One script, one paste.
 
 ## What is on screen
 
-Only three things, kept small so they never cover the game: the cash counter and star rating at the top, the "The Richest is ... with Rs ..." line at the bottom, and green +Rs popups when a shopper pays. Everything else you do happens on the pads in the world.
+Only three things, kept small so they never cover the game: the cash counter and star rating at the top, the "The Richest is ... with Rs ..." line at the bottom, and a green +Rs popup for about five seconds after each sale. Everything else you do happens on the pads in the world, and each pad's dot shows at a glance what you can afford.
 
 ## Changing things
 
