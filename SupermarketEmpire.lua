@@ -303,7 +303,7 @@ atmosphere.Color = Color3.fromRGB(199, 225, 255)
 -- 4. Plots, shelves and tills
 -- ===========================================================
 local plots = {}
-local buy, popup, saveStore, orderStock
+local buy, popup, saveStore, orderStock, buildCharacter, poseCharacter
 
 local function refreshShelf(shelf)
 	local level = shelf.plot.priceLevel or 1
@@ -524,17 +524,11 @@ local function buildPad(plot, kind, label, cost, x, z, color, padSize, onStep)
 end
 
 local function makeStaff(plot, x, z, shirt, name)
-	local ox = plot.originX
-	local model = Instance.new("Model")
-	model.Name = name
-	model.Parent = plot.model
-	part(model, "Torso", Vector3.new(2, 2, 1), CFrame.new(ox + x, 3, z), shirt, { canCollide = false })
-	part(model, "LeftLeg", Vector3.new(1, 2, 1), CFrame.new(ox + x - 0.5, 1, z), Color3.fromRGB(40, 48, 66), { canCollide = false })
-	part(model, "RightLeg", Vector3.new(1, 2, 1), CFrame.new(ox + x + 0.5, 1, z), Color3.fromRGB(40, 48, 66), { canCollide = false })
-	part(model, "LeftArm", Vector3.new(1, 2, 1), CFrame.new(ox + x - 1.5, 3, z), shirt, { canCollide = false })
-	part(model, "RightArm", Vector3.new(1, 2, 1), CFrame.new(ox + x + 1.5, 3, z), shirt, { canCollide = false })
-	part(model, "Head", Vector3.new(1.6, 1.5, 1.3), CFrame.new(ox + x, 4.75, z), Color3.fromRGB(240, 200, 168), { canCollide = false })
-	return model
+	-- staff are proper characters too, standing at their post
+	return buildCharacter(plot.model, CFrame.new(plot.originX + x, 3.6, z), {
+		name = name,
+		shirt = shirt,
+	})
 end
 
 local function buildPlot(slot)
@@ -726,10 +720,10 @@ local function buildPlot(slot)
 			cup.CFrame = CFrame.new(px + 0.9, 3.1, pz - 1.3) * CFrame.Angles(0, 0, math.pi / 2)
 			-- a customer sitting there on two of the four chairs
 			if (index + seed) % 2 == 1 then
-				local shirt = (index % 2 == 0) and Color3.fromRGB(61, 139, 253) or Color3.fromRGB(255, 176, 46)
-				part(model, "GuestTorso", Vector3.new(2, 2, 1), CFrame.new(sx, 2.9, sz), shirt, { canCollide = false })
-				part(model, "GuestHead", Vector3.new(1.6, 1.5, 1.3), CFrame.new(sx, 4.6, sz), Color3.fromRGB(240, 200, 168), { canCollide = false })
-				part(model, "GuestHair", Vector3.new(1.7, 0.4, 1.4), CFrame.new(sx, 5.4, sz), Color3.fromRGB(42, 42, 42), { canCollide = false })
+				buildCharacter(model, CFrame.new(sx, 2.95, sz) * CFrame.Angles(0, (seat[2] > 0) and math.pi or 0, 0), {
+					name = "Guest",
+					seated = true,
+				})
 			end
 		end
 	end
@@ -1634,23 +1628,110 @@ local SKINS = {
 	Color3.fromRGB(140, 90, 52),
 }
 
-local function makeShopper(plot)
+local HAIR_COLORS = {
+	Color3.fromRGB(42, 42, 42),
+	Color3.fromRGB(92, 58, 32),
+	Color3.fromRGB(196, 148, 88),
+	Color3.fromRGB(24, 24, 30),
+	Color3.fromRGB(140, 92, 48),
+}
+local PANTS_COLORS = {
+	Color3.fromRGB(51, 65, 92),
+	Color3.fromRGB(38, 44, 60),
+	Color3.fromRGB(90, 74, 58),
+	Color3.fromRGB(60, 72, 96),
+}
+
+local rigs = {}
+
+-- a proper blocky Roblox character: head with a face and hair, torso, two arms,
+-- two legs, its own outfit colours, and a simple walk / idle animation
+buildCharacter = function(parent, torsoCFrame, opts)
+	opts = opts or {}
+	local shirt = opts.shirt or SHIRTS[math.random(1, #SHIRTS)]
+	local pants = opts.pants or PANTS_COLORS[math.random(1, #PANTS_COLORS)]
+	local skin = opts.skin or SKINS[math.random(1, #SKINS)]
+	local hairColor = opts.hair or HAIR_COLORS[math.random(1, #HAIR_COLORS)]
+	local style = opts.style or math.random(1, 3)
+
 	local model = Instance.new("Model")
-	model.Name = "Shopper"
-	model.Parent = store
+	model.Name = opts.name or "Shopper"
+	model.Parent = parent
 
-	local shirt = SHIRTS[math.random(1, #SHIRTS)]
-	local skin = SKINS[math.random(1, #SKINS)]
-	local pants = Color3.fromRGB(51, 65, 92)
-
-	local torso = part(model, "Torso", Vector3.new(2, 2, 1), CFrame.new(plot.originX, 3, 34), shirt, { canCollide = false })
+	local torso = part(model, "Torso", Vector3.new(2, 2, 1), torsoCFrame, shirt, { canCollide = false })
 	model.PrimaryPart = torso
-	part(model, "LeftLeg", Vector3.new(1, 2, 1), CFrame.new(plot.originX - 0.5, 1, 34), pants, { canCollide = false })
-	part(model, "RightLeg", Vector3.new(1, 2, 1), CFrame.new(plot.originX + 0.5, 1, 34), pants, { canCollide = false })
-	part(model, "LeftArm", Vector3.new(1, 2, 1), CFrame.new(plot.originX - 1.5, 3, 34), shirt, { canCollide = false })
-	part(model, "RightArm", Vector3.new(1, 2, 1), CFrame.new(plot.originX + 1.5, 3, 34), shirt, { canCollide = false })
-	part(model, "Head", Vector3.new(1.6, 1.5, 1.3), CFrame.new(plot.originX, 4.75, 34), skin, { canCollide = false })
+	local head = part(model, "Head", Vector3.new(1.6, 1.5, 1.3), torsoCFrame * CFrame.new(0, 1.75, 0), skin, { canCollide = false })
+	local face = Instance.new("Decal")
+	face.Name = "Face"
+	face.Texture = "rbxasset://textures/face.png"
+	face.Face = Enum.NormalId.Front
+	face.Parent = head
+
+	local hair = part(model, "Hair", Vector3.new(1.75, 0.45, 1.45), torsoCFrame * CFrame.new(0, 2.6, 0), hairColor, { canCollide = false })
+	local hairExtra = nil
+	if style == 2 then
+		hairExtra = part(model, "HairSide", Vector3.new(0.4, 1.1, 1.45), torsoCFrame * CFrame.new(-0.8, 2.2, 0), hairColor, { canCollide = false })
+	elseif style == 3 then
+		hairExtra = part(model, "HairBack", Vector3.new(1.75, 1.1, 0.4), torsoCFrame * CFrame.new(0, 2.2, -0.6), hairColor, { canCollide = false })
+	end
+
+	local larm = part(model, "LeftArm", Vector3.new(1, 2, 1), torsoCFrame * CFrame.new(-1.5, 0, 0), shirt, { canCollide = false })
+	local rarm = part(model, "RightArm", Vector3.new(1, 2, 1), torsoCFrame * CFrame.new(1.5, 0, 0), shirt, { canCollide = false })
+	local lleg = part(model, "LeftLeg", Vector3.new(1, 2, 1), torsoCFrame * CFrame.new(-0.5, -1.6, 0), pants, { canCollide = false })
+	local rleg = part(model, "RightLeg", Vector3.new(1, 2, 1), torsoCFrame * CFrame.new(0.5, -1.6, 0), pants, { canCollide = false })
+
+	rigs[model] = {
+		torso = torso,
+		head = head,
+		hair = hair,
+		hairExtra = hairExtra,
+		larm = larm,
+		rarm = rarm,
+		lleg = lleg,
+		rleg = rleg,
+		phase = math.random() * 6,
+		seated = opts.seated or false,
+	}
+	poseCharacter(model, 0, false)
 	return model
+end
+
+poseCharacter = function(model, dt, walking)
+	local rig = rigs[model]
+	if not rig then
+		return
+	end
+	local base = rig.torso.CFrame
+	if rig.seated then
+		rig.head.CFrame = base * CFrame.new(0, 1.75, 0)
+		rig.hair.CFrame = base * CFrame.new(0, 2.6, 0)
+		if rig.hairExtra then
+			rig.hairExtra.CFrame = base * CFrame.new(-0.8, 2.2, 0)
+		end
+		rig.larm.CFrame = base * CFrame.new(-1.5, -0.1, 0.15) * CFrame.Angles(math.rad(-25), 0, 0)
+		rig.rarm.CFrame = base * CFrame.new(1.5, -0.1, 0.15) * CFrame.Angles(math.rad(-25), 0, 0)
+		rig.lleg.CFrame = base * CFrame.new(-0.5, -1.5, 0.7) * CFrame.Angles(math.rad(80), 0, 0)
+		rig.rleg.CFrame = base * CFrame.new(0.5, -1.5, 0.7) * CFrame.Angles(math.rad(80), 0, 0)
+		return
+	end
+	if walking then
+		rig.phase = rig.phase + dt * 9
+	end
+	local swing = walking and (math.sin(rig.phase) * 0.65) or (math.sin(rig.phase * 0.12) * 0.06)
+	local bob = walking and (math.abs(math.sin(rig.phase)) * 0.09) or 0
+	rig.head.CFrame = base * CFrame.new(0, 1.75 + bob, 0)
+	rig.hair.CFrame = base * CFrame.new(0, 2.6 + bob, 0)
+	if rig.hairExtra then
+		rig.hairExtra.CFrame = base * CFrame.new(-0.8, 2.2 + bob, 0)
+	end
+	rig.larm.CFrame = base * CFrame.new(-1.5, 0, 0) * CFrame.Angles(swing, 0, 0)
+	rig.rarm.CFrame = base * CFrame.new(1.5, 0, 0) * CFrame.Angles(-swing, 0, 0)
+	rig.lleg.CFrame = base * CFrame.new(-0.5, -1.6, 0) * CFrame.Angles(-swing * 0.8, 0, 0)
+	rig.rleg.CFrame = base * CFrame.new(0.5, -1.6, 0) * CFrame.Angles(swing * 0.8, 0, 0)
+end
+
+local function makeShopper(plot)
+	return buildCharacter(store, CFrame.new(plot.originX, 3.6, 34), { name = "Shopper" })
 end
 
 local function walkTo(model, target)
@@ -1658,14 +1739,17 @@ local function walkTo(model, target)
 	if not root then
 		return true
 	end
+	local dt = task.wait()
 	local pos = root.Position
 	local flat = Vector3.new(target.X, pos.Y, target.Z)
 	local delta = flat - pos
 	if delta.Magnitude < 1.2 then
+		poseCharacter(model, dt, false)
 		return true
 	end
-	local step = delta.Unit * math.min(WALK_SPEED * task.wait(), delta.Magnitude)
-	model:PivotTo(CFrame.lookAt(pos + step, flat))
+	local step = delta.Unit * math.min(WALK_SPEED * dt, delta.Magnitude)
+	root.CFrame = CFrame.lookAt(pos + step, flat)
+	poseCharacter(model, dt, true)
 	return false
 end
 
@@ -1901,12 +1985,10 @@ local function deliver(plot, shelf, player)
 	task.spawn(function()
 		driveTruck(truck, 0, -34, 3)
 		-- the worker hops out with the box
-		local worker = Instance.new("Model")
-		worker.Name = "Worker"
-		worker.Parent = plot.model
-		part(worker, "Torso", Vector3.new(2, 2, 1), CFrame.new(plot.originX + 4, 3, 40), Color3.fromRGB(74, 157, 240), { canCollide = false })
-		part(worker, "Head", Vector3.new(1.6, 1.5, 1.3), CFrame.new(plot.originX + 4, 4.75, 40), Color3.fromRGB(240, 200, 168), { canCollide = false })
-		part(worker, "Legs", Vector3.new(2, 2, 1), CFrame.new(plot.originX + 4, 1, 40), Color3.fromRGB(40, 48, 66), { canCollide = false })
+		local worker = buildCharacter(plot.model, CFrame.new(plot.originX + 4, 3.6, 40), {
+			name = "Worker",
+			shirt = Color3.fromRGB(74, 157, 240),
+		})
 		task.wait(0.6)
 
 		local look = ITEM_LOOKS[((shelf.itemIndex - 1) % #ITEM_LOOKS) + 1]
