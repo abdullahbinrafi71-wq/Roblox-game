@@ -1680,7 +1680,33 @@ buildCharacter = function(parent, torsoCFrame, opts)
 	local lleg = part(model, "LeftLeg", Vector3.new(1, 2, 1), torsoCFrame * CFrame.new(-0.5, -1.6, 0), pants, { canCollide = false })
 	local rleg = part(model, "RightLeg", Vector3.new(1, 2, 1), torsoCFrame * CFrame.new(0.5, -1.6, 0), pants, { canCollide = false })
 
+	local crown = nil
+	if opts.vip then
+		crown = part(model, "Crown", Vector3.new(1.5, 0.5, 1.5), torsoCFrame * CFrame.new(0, 2.95, 0), Color3.fromRGB(255, 205, 60), { canCollide = false })
+		crown.Material = Enum.Material.Neon
+		for i = 1, 3 do
+			local spike = part(model, "Spike", Vector3.new(0.3, 0.6, 0.3), torsoCFrame * CFrame.new(-0.5 + (i - 1) * 0.5, 3.35, 0), Color3.fromRGB(255, 225, 120), { canCollide = false })
+			spike.Material = Enum.Material.Neon
+		end
+		local tag = Instance.new("BillboardGui")
+		tag.Size = UDim2.fromOffset(90, 30)
+		tag.StudsOffset = Vector3.new(0, 1.1, 0)
+		tag.AlwaysOnTop = true
+		tag.Adornee = crown
+		tag.Parent = crown
+		local tagText = Instance.new("TextLabel")
+		tagText.Size = UDim2.fromScale(1, 1)
+		tagText.BackgroundTransparency = 1
+		tagText.Text = "VIP"
+		tagText.TextColor3 = Color3.fromRGB(255, 220, 90)
+		tagText.TextStrokeTransparency = 0.2
+		tagText.Font = Enum.Font.GothamBlack
+		tagText.TextScaled = true
+		tagText.Parent = tag
+	end
+
 	rigs[model] = {
+		crown = crown,
 		torso = torso,
 		head = head,
 		hair = hair,
@@ -1721,6 +1747,9 @@ poseCharacter = function(model, dt, walking)
 	local bob = walking and (math.abs(math.sin(rig.phase)) * 0.09) or 0
 	rig.head.CFrame = base * CFrame.new(0, 1.75 + bob, 0)
 	rig.hair.CFrame = base * CFrame.new(0, 2.6 + bob, 0)
+	if rig.crown then
+		rig.crown.CFrame = base * CFrame.new(0, 2.95 + bob, 0)
+	end
 	if rig.hairExtra then
 		rig.hairExtra.CFrame = base * CFrame.new(-0.8, 2.2 + bob, 0)
 	end
@@ -1731,7 +1760,16 @@ poseCharacter = function(model, dt, walking)
 end
 
 local function makeShopper(plot)
-	return buildCharacter(store, CFrame.new(plot.originX, 3.6, 34), { name = "Shopper" })
+	local vip = (math.random() < 0.1)
+	local model = buildCharacter(store, CFrame.new(plot.originX, 3.6, 34), {
+		name = (vip and "VIPShopper" or "Shopper"),
+		vip = vip,
+		shirt = (vip and Color3.fromRGB(255, 205, 60) or nil),
+		pants = (vip and Color3.fromRGB(120, 92, 24) or nil),
+		hair = (vip and Color3.fromRGB(255, 226, 130) or nil),
+	})
+	model:SetAttribute("VIP", vip)
+	return model
 end
 
 local function walkTo(model, target)
@@ -1859,9 +1897,12 @@ local function serve(plot, model)
 	if paid and model.Parent then
 		task.wait(plot.hasCashier and PAY_TIME * 0.45 or PAY_TIME)
 		local price = math.floor(shelf.price * (plot.priceLevel or 1))
+		if model:GetAttribute("VIP") then
+			price = price * 3
+		end
 		if owner then
 			addCash(owner, price)
-			popup(owner, "+$" .. comma(price))
+			popup(owner, (model:GetAttribute("VIP") and "+$" .. comma(price) .. " VIP!") or ("+$" .. comma(price)))
 		end
 		plot.sales = plot.sales + price
 	end
