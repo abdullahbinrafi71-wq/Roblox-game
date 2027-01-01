@@ -279,9 +279,9 @@ local function refreshShelf(shelf)
 	local level = shelf.plot.priceLevel or 1
 	local price = math.floor(shelf.price * level)
 	local shown = math.clamp(shelf.stock / shelf.maxStock, 0, 1)
-	shelf.label.Text = string.format("%s  -  Rs %d\n%d / %d in stock", shelf.item.Name, price, shelf.stock, shelf.maxStock)
+	shelf.label.Text = string.format("%s  -  $%d\n%d / %d in stock", shelf.item.Name, price, shelf.stock, shelf.maxStock)
 	if shelf.prompt then
-		shelf.prompt.ActionText = string.format("Restock  Rs %d", shelf.restockCost)
+		shelf.prompt.ActionText = string.format("Restock  $%d", shelf.restockCost)
 	end
 	local keep = math.floor(#shelf.products * shown)
 	for i, block in ipairs(shelf.products) do
@@ -406,7 +406,7 @@ local function buildPad(plot, kind, label, cost, x, z, color, padSize, onStep)
 
 	local function refresh()
 		if cost > 0 then
-			text.Text = string.format("%s  Rs %d", label, cost)
+			text.Text = string.format("%s  $%d", label, cost)
 		else
 			text.Text = label
 		end
@@ -896,7 +896,7 @@ local function buildHud(player)
 	local billText = Instance.new("TextLabel")
 	billText.Size = UDim2.fromScale(1, 1)
 	billText.BackgroundTransparency = 1
-	billText.Text = "Rs"
+	billText.Text = "$"
 	billText.TextColor3 = Color3.fromRGB(20, 92, 38)
 	billText.Font = Enum.Font.GothamBlack
 	billText.TextSize = 15
@@ -910,7 +910,7 @@ local function buildHud(player)
 	cashLabel.Size = UDim2.new(1, -54, 1, 0)
 	cashLabel.Position = UDim2.fromOffset(48, 0)
 	cashLabel.BackgroundTransparency = 1
-	cashLabel.Text = "Rs " .. comma(START_CASH)
+	cashLabel.Text = "$" .. comma(START_CASH)
 	cashLabel.TextColor3 = COL.ink
 	cashLabel.Font = Enum.Font.GothamBlack
 	cashLabel.TextSize = 19
@@ -1207,7 +1207,7 @@ local function onPlayerAdded(player)
 	cash:GetPropertyChangedSignal("Value"):Connect(function()
 		local hud = huds[player]
 		if hud then
-			hud.cash.Text = "Rs " .. comma(cash.Value)
+			hud.cash.Text = "$" .. comma(cash.Value)
 		end
 	end)
 end
@@ -1289,7 +1289,7 @@ buy = function(plot, player, kind, free, silent)
 		end
 		local cost = (#plot.shelves == 0) and 0 or SHELF_COST
 		if not (free or spend(player, cost)) then
-			say("Not enough cash")
+			say("Not enough money")
 			return
 		end
 		local waves = { 1, 2, 4, 6 }
@@ -1317,7 +1317,7 @@ buy = function(plot, player, kind, free, silent)
 			return
 		end
 		if not (free or spend(player, TILL_COST)) then
-			say("Not enough cash")
+			say("Not enough money")
 			return
 		end
 		local slot = TILL_SLOTS[#plot.tills + 1]
@@ -1335,7 +1335,7 @@ buy = function(plot, player, kind, free, silent)
 			return
 		end
 		if not (free or spend(player, CASHIER_COST)) then
-			say("Not enough cash")
+			say("Not enough money")
 			return
 		end
 		plot.hasCashier = true
@@ -1348,7 +1348,7 @@ buy = function(plot, player, kind, free, silent)
 			return
 		end
 		if not (free or spend(player, STOCKER_COST)) then
-			say("Not enough cash")
+			say("Not enough money")
 			return
 		end
 		plot.hasStocker = true
@@ -1377,7 +1377,7 @@ buy = function(plot, player, kind, free, silent)
 			return
 		end
 		if not (free or spend(player, PRICE_COST)) then
-			say("Not enough cash")
+			say("Not enough money")
 			return
 		end
 		plot.priceLevel = plot.priceLevel + 1
@@ -1392,7 +1392,7 @@ buy = function(plot, player, kind, free, silent)
 			return
 		end
 		if not (free or spend(player, PARKING_COST)) then
-			say("Not enough cash")
+			say("Not enough money")
 			return
 		end
 		plot.hasParking = true
@@ -1407,7 +1407,7 @@ buy = function(plot, player, kind, free, silent)
 			return
 		end
 		if not (free or spend(player, BAKERY_COST)) then
-			say("Not enough cash")
+			say("Not enough money")
 			return
 		end
 		plot.hasBakery = true
@@ -1427,7 +1427,7 @@ buy = function(plot, player, kind, free, silent)
 			return
 		end
 		if not (free or spend(player, FLOOR_COST)) then
-			say("Not enough cash")
+			say("Not enough money")
 			return
 		end
 		plot.hasSecondFloor = true
@@ -1584,7 +1584,7 @@ local function serve(plot, model)
 		local price = math.floor(shelf.price * (plot.priceLevel or 1))
 		if owner then
 			addCash(owner, price)
-			popup(owner, "+Rs " .. comma(price))
+			popup(owner, "+$" .. comma(price))
 		end
 		plot.sales = plot.sales + price
 	end
@@ -1740,10 +1740,10 @@ orderStock = function(plot, player)
 		return
 	end
 	if not spend(player, shelf.restockCost) then
-		popup(player, "Need Rs " .. shelf.restockCost)
+		popup(player, "Need $" .. shelf.restockCost)
 		return
 	end
-	popup(player, "Ordered " .. shelf.item.Name .. "  Rs " .. shelf.restockCost)
+	popup(player, "Ordered " .. shelf.item.Name .. "  $" .. shelf.restockCost)
 	deliver(plot, shelf, player)
 end
 
@@ -1834,13 +1834,13 @@ local function refreshBoard()
 
 	local lines = {}
 	for i = 1, math.min(5, #owners) do
-		lines[#lines + 1] = string.format("%d.  %s   Rs %s", i, owners[i].name, comma(owners[i].cash))
+		lines[#lines + 1] = string.format("%d.  %s   $%s", i, owners[i].name, comma(owners[i].cash))
 	end
 	local listText = (#lines > 0) and table.concat(lines, "\n") or "Waiting for the first shop..."
 
 	local richest = owners[1]
 	local richestText = (richest and richest.name ~= "") and
-		string.format("The Richest is %s with Rs %s", richest.name, comma(richest.cash)) or
+		string.format("The Richest is %s with $%s", richest.name, comma(richest.cash)) or
 		"The Richest is nobody yet"
 
 	local bestPlot, bestSales = nil, -1
@@ -1849,7 +1849,7 @@ local function refreshBoard()
 			bestPlot, bestSales = plot, plot.sales
 		end
 	end
-	local bestText = bestPlot and string.format("Best store: %s  -  Rs %s sold", bestPlot.ownerName, comma(bestSales)) or "No stores claimed yet"
+	local bestText = bestPlot and string.format("Best store: %s  -  $%s sold", bestPlot.ownerName, comma(bestSales)) or "No stores claimed yet"
 
 	for _, plot in ipairs(plots) do
 		if plot.boardText then
