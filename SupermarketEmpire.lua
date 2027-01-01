@@ -5,8 +5,9 @@
 	WHAT YOU GET:   a bright cartoon map with 4 shop plots. Claim a plot, restock the
 	                shelves, shoppers walk in and pay you, and the cash buys staff and
 	                zone unlocks: Price Upgrade, Extra Till, Parking, Bakery, Second Floor.
-	                Money counter, chunky cards, buy prices, sale popups and a
-	                leaderboard are built by this script too.
+	                A small money counter and star rating at the top, sale popups and
+	                the Richest line are built by this script too. Every player gets
+	                a private store on their own plot, so nobody else can see it.
 	EVERYTHING IS ONE FILE ON PURPOSE: to change something, edit here and paste again.
 --]]
 
@@ -19,8 +20,7 @@ local DataStoreService = game:GetService("DataStoreService")
 -- 1. Settings you can change
 -- ===========================================================
 local STORE_NAME = "SupermarketEmpire"
-local PLOT_COUNT = 4
-local PLOT_SPACING = 90
+local SLOT_SPACING = 700
 local START_CASH = 250
 local SAVE_NAME = "SupermarketEmpire_Cash_v1"
 
@@ -187,31 +187,15 @@ local world = Instance.new("Folder")
 world.Name = "World"
 world.Parent = store
 
-part(world, "Grass", Vector3.new(900, 2, 900), CFrame.new(0, -1.2, 10), COL.grass)
-part(world, "Path", Vector3.new(24, 0.6, 140), CFrame.new(0, 0.1, 40), COL.path, { canCollide = false })
-
-local function tree(x, z, scale)
+local function tree(parent, x, z, scale)
 	scale = scale or 1
-	part(world, "Trunk", Vector3.new(2, 6, 2), CFrame.new(x, 3 * scale, z), COL.trunk)
-	part(world, "Leaves", Vector3.new(9, 7, 9), CFrame.new(x, 8 * scale, z), COL.tree)
-	part(world, "LeavesTop", Vector3.new(6, 5, 6), CFrame.new(x, 12 * scale, z), COL.treeTop)
+	part(parent, "Trunk", Vector3.new(2, 6, 2), CFrame.new(x, 3 * scale, z), COL.trunk)
+	part(parent, "Leaves", Vector3.new(9, 7, 9), CFrame.new(x, 8 * scale, z), COL.tree)
+	part(parent, "LeavesTop", Vector3.new(6, 5, 6), CFrame.new(x, 12 * scale, z), COL.treeTop)
 end
 
-for i = -4, 4 do
-	tree(-130 + i * 30, 62 + ((i % 2) * 18), 1)
-	tree(130 - i * 30, 62 + (((i + 1) % 2) * 18), 1)
-end
-
-for i = -7, 7 do
-	local x = i * 20
-	if math.abs(x) > 18 then
-		part(world, "FencePost", Vector3.new(1.4, 5, 1.4), CFrame.new(x, 2.5, 96), COL.fence)
-	end
-end
-part(world, "FenceRail", Vector3.new(280, 0.8, 0.8), CFrame.new(0, 3.6, 96), COL.fence, { canCollide = false })
-
-local function planter(x, z)
-	part(world, "Planter", Vector3.new(8, 1.6, 3), CFrame.new(x, 0.8, z), Color3.fromRGB(176, 122, 72))
+local function planter(parent, x, z)
+	part(parent, "Planter", Vector3.new(8, 1.6, 3), CFrame.new(x, 0.8, z), Color3.fromRGB(176, 122, 72))
 	local colors = {
 		Color3.fromRGB(255, 90, 138),
 		Color3.fromRGB(255, 217, 61),
@@ -219,7 +203,7 @@ local function planter(x, z)
 		Color3.fromRGB(255, 159, 28),
 	}
 	for i = 1, 5 do
-		part(world, "Flower", Vector3.new(1.1, 1.1, 1.1), CFrame.new(x - 3 + (i - 1) * 1.5, 2.1, z), colors[(i % #colors) + 1], { canCollide = false })
+		part(parent, "Flower", Vector3.new(1.1, 1.1, 1.1), CFrame.new(x - 3 + (i - 1) * 1.5, 2.1, z), colors[(i % #colors) + 1], { canCollide = false })
 	end
 end
 
@@ -343,12 +327,13 @@ local function buildTill(plot, x, z)
 	return counter
 end
 
-local function buildPad(plot, kind, label, cost, x, z, color)
+local function buildPad(plot, kind, label, cost, x, z, color, padSize)
 	local ox = plot.originX
-	local pad = part(plot.model, label .. "Pad", Vector3.new(9, 0.4, 9), CFrame.new(ox + x, 1.2, z), color)
+	local width = padSize or 9
+	local pad = part(plot.model, label .. "Pad", Vector3.new(width, 0.4, width), CFrame.new(ox + x, 1.2, z), color)
 	pad:SetAttribute("Kind", kind)
 	pad:SetAttribute("Cost", cost)
-	local text = billboard(pad, UDim2.fromOffset(260, 84), Vector3.new(0, 3, 0))
+	local text = billboard(pad, UDim2.fromOffset(padSize and 190 or 260, padSize and 64 or 84), Vector3.new(0, padSize and 2.4 or 3, 0))
 	local function refresh()
 		if cost > 0 then
 			text.Text = string.format("%s\nRs %d", label, cost)
@@ -378,9 +363,10 @@ local function makeStaff(plot, x, z, shirt, name)
 	return model
 end
 
-local function buildPlot(index, originX)
+local function buildPlot(slot)
+	local originX = (slot - 1) * SLOT_SPACING
 	local plot = {
-		index = index,
+		slot = slot,
 		originX = originX,
 		owner = 0,
 		ownerName = "Nobody yet",
@@ -465,12 +451,15 @@ local function buildPlot(index, originX)
 	buildTill(plot, 0, 12)
 	buildTill(plot, 20, 12)
 
-	planter(originX - 12, 29)
-	planter(originX + 12, 29)
+	planter(model, originX - 12, 29)
+	planter(model, originX + 12, 29)
 
 	-- the claim pad
-	local claimPrompt, claimEntry = buildPad(plot, "Claim", "Claim this store", 0, -12, 20, COL.claim)
+	local claimPrompt, claimEntry = buildPad(plot, "Claim", "Claim this store", 0, -12, 20, COL.claim, 6)
 	claimPrompt.Triggered:Connect(function(player)
+		if plot.assigned ~= player.UserId then
+			return
+		end
 		if plot.owner == player.UserId then
 			return
 		end
@@ -489,6 +478,7 @@ local function buildPlot(index, originX)
 		plot.owner = player.UserId
 		plot.ownerName = player.DisplayName
 		plot.signText.Text = string.upper(player.DisplayName) .. "'S SUPERMARKET"
+		claimEntry.pad:Destroy()
 		popup(player, "Store claimed!")
 	end)
 
@@ -517,6 +507,39 @@ local function buildPlot(index, originX)
 		end)
 	end
 
+	-- this plot's own grass, path, trees and fence
+	part(model, "Grass", Vector3.new(170, 2, 170), CFrame.new(originX, -1.2, 8), COL.grass)
+	part(model, "Path", Vector3.new(16, 0.6, 66), CFrame.new(originX, 0.1, 34), COL.path, { canCollide = false })
+	tree(model, originX - 36, 32, 1)
+	tree(model, originX + 36, 32, 1)
+	tree(model, originX - 32, -28, 0.9)
+	tree(model, originX + 32, -28, 0.9)
+	for i = -3, 3 do
+		if math.abs(i) > 1 then
+			part(model, "FencePost", Vector3.new(1.4, 5, 1.4), CFrame.new(originX + i * 14, 2.5, 50), COL.fence)
+		end
+	end
+	part(model, "FenceRail", Vector3.new(84, 0.8, 0.8), CFrame.new(originX, 3.6, 50), COL.fence, { canCollide = false })
+
+	-- the richest board for this plot
+	local post = part(model, "BoardPost", Vector3.new(1.4, 13, 1.4), CFrame.new(originX + 26, 6.5, 40), COL.ink)
+	local boardGui = Instance.new("BillboardGui")
+	boardGui.Size = UDim2.fromOffset(420, 250)
+	boardGui.StudsOffset = Vector3.new(0, 6.5, 0)
+	boardGui.Adornee = post
+	boardGui.Parent = post
+	local boardText = Instance.new("TextLabel")
+	boardText.Size = UDim2.fromScale(1, 1)
+	boardText.BackgroundColor3 = COL.paper
+	boardText.BackgroundTransparency = 0.05
+	boardText.TextColor3 = COL.ink
+	boardText.Font = Enum.Font.GothamBold
+	boardText.TextSize = 20
+	boardText.TextWrapped = true
+	boardText.Text = "RICHEST OWNERS\nwaiting for the first shop"
+	boardText.Parent = boardGui
+	plot.boardText = boardText
+
 	plots[#plots + 1] = plot
 	return plot
 end
@@ -524,11 +547,6 @@ end
 -- ===========================================================
 -- 5. Build every plot and the spawn
 -- ===========================================================
-local firstX = -((PLOT_COUNT - 1) * PLOT_SPACING) / 2
-for i = 1, PLOT_COUNT do
-	buildPlot(i, firstX + (i - 1) * PLOT_SPACING)
-end
-
 local spawn = workspace:FindFirstChildOfClass("SpawnLocation")
 if not spawn then
 	spawn = Instance.new("SpawnLocation")
@@ -611,7 +629,7 @@ popup = function(player, text)
 		return
 	end
 	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromOffset(220, 42)
+	frame.Size = UDim2.fromOffset(170, 34)
 	frame.Position = UDim2.new(0.5, -110, 0.45, 0)
 	frame.BackgroundColor3 = COL.green
 	frame.BorderSizePixel = 0
@@ -625,7 +643,7 @@ popup = function(player, text)
 	label.Text = text
 	label.TextColor3 = Color3.fromRGB(255, 255, 255)
 	label.Font = Enum.Font.GothamBlack
-	label.TextSize = 20
+	label.TextSize = 16
 	label.ZIndex = 41
 	label.Parent = frame
 	TweenService:Create(frame, TweenInfo.new(0.9), {
@@ -658,12 +676,12 @@ local function buildHud(player)
 	local top = Instance.new("Frame")
 	top.AnchorPoint = Vector2.new(0.5, 0)
 	top.Position = UDim2.new(0.5, 0, 0, 14)
-	top.Size = UDim2.fromOffset(430, 64)
+	top.Size = UDim2.fromOffset(330, 52)
 	top.BackgroundTransparency = 1
 	top.Parent = gui
 
 	local stars = Instance.new("Frame")
-	stars.Size = UDim2.fromOffset(150, 64)
+	stars.Size = UDim2.fromOffset(112, 52)
 	stars.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	stars.BorderSizePixel = 0
 	stars.Parent = top
@@ -675,7 +693,7 @@ local function buildHud(player)
 	starIcons.Text = "***"
 	starIcons.TextColor3 = COL.gold
 	starIcons.Font = Enum.Font.GothamBlack
-	starIcons.TextSize = 26
+	starIcons.TextSize = 20
 	starIcons.Parent = stars
 	local starNumber = Instance.new("TextLabel")
 	starNumber.Size = UDim2.new(0.5, 0, 1, 0)
@@ -684,12 +702,12 @@ local function buildHud(player)
 	starNumber.Text = "3.0"
 	starNumber.TextColor3 = COL.ink
 	starNumber.Font = Enum.Font.GothamBlack
-	starNumber.TextSize = 26
+	starNumber.TextSize = 20
 	starNumber.Parent = stars
 
 	local money = Instance.new("Frame")
-	money.Position = UDim2.fromOffset(162, 0)
-	money.Size = UDim2.fromOffset(268, 64)
+	money.Position = UDim2.fromOffset(124, 0)
+	money.Size = UDim2.fromOffset(206, 52)
 	money.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	money.BorderSizePixel = 0
 	money.Parent = top
@@ -697,8 +715,8 @@ local function buildHud(player)
 	outline(money, COL.ink, 4)
 
 	local bill = Instance.new("Frame")
-	bill.Position = UDim2.fromOffset(8, 12)
-	bill.Size = UDim2.fromOffset(58, 40)
+	bill.Position = UDim2.fromOffset(6, 9)
+	bill.Size = UDim2.fromOffset(44, 32)
 	bill.BackgroundColor3 = COL.green
 	bill.BorderSizePixel = 0
 	bill.Parent = money
@@ -710,136 +728,25 @@ local function buildHud(player)
 	billText.Text = "Rs"
 	billText.TextColor3 = Color3.fromRGB(20, 92, 38)
 	billText.Font = Enum.Font.GothamBlack
-	billText.TextSize = 22
+	billText.TextSize = 17
 	billText.Parent = bill
 
 	local cashLabel = Instance.new("TextLabel")
-	cashLabel.Size = UDim2.new(1, -80, 1, 0)
-	cashLabel.Position = UDim2.fromOffset(74, 0)
+	cashLabel.Size = UDim2.new(1, -62, 1, 0)
+	cashLabel.Position = UDim2.fromOffset(56, 0)
 	cashLabel.BackgroundTransparency = 1
 	cashLabel.Text = "Rs " .. comma(START_CASH)
 	cashLabel.TextColor3 = COL.ink
 	cashLabel.Font = Enum.Font.GothamBlack
-	cashLabel.TextSize = 30
+	cashLabel.TextSize = 22
 	cashLabel.TextXAlignment = Enum.TextXAlignment.Left
 	cashLabel.Parent = money
-
-	-- left: the four cards
-	local left = Instance.new("Frame")
-	left.Position = UDim2.fromOffset(16, 96)
-	left.Size = UDim2.fromOffset(104, 420)
-	left.BackgroundTransparency = 1
-	left.Parent = gui
-	local leftList = Instance.new("UIListLayout")
-	leftList.Padding = UDim.new(0, 10)
-	leftList.SortOrder = Enum.SortOrder.LayoutOrder
-	leftList.Parent = left
-
-	local cards = {
-		{ "Shop", "S", Color3.fromRGB(255, 176, 46), Color3.fromRGB(179, 101, 27) },
-		{ "Daily", "*", Color3.fromRGB(74, 157, 240), Color3.fromRGB(31, 95, 174) },
-		{ "Upgrades", "^", Color3.fromRGB(78, 196, 106), Color3.fromRGB(31, 122, 53) },
-		{ "Index", "=", Color3.fromRGB(176, 110, 240), Color3.fromRGB(122, 63, 176) },
-	}
-	for index, card in ipairs(cards) do
-		local frame = Instance.new("Frame")
-		frame.LayoutOrder = index
-		frame.Size = UDim2.fromOffset(104, 96)
-		frame.BackgroundColor3 = card[3]
-		frame.BorderSizePixel = 0
-		frame.Parent = left
-		round(frame, 16)
-		outline(frame, card[4], 5)
-		local glyph = Instance.new("TextLabel")
-		glyph.Size = UDim2.new(1, 0, 0, 56)
-		glyph.BackgroundTransparency = 1
-		glyph.Text = card[2]
-		glyph.TextColor3 = Color3.fromRGB(255, 255, 255)
-		glyph.Font = Enum.Font.GothamBlack
-		glyph.TextSize = 34
-		glyph.Parent = frame
-		local name = Instance.new("TextLabel")
-		name.Size = UDim2.new(1, 0, 0, 26)
-		name.Position = UDim2.new(0, 0, 1, -32)
-		name.BackgroundTransparency = 1
-		name.Text = card[1]
-		name.TextColor3 = Color3.fromRGB(255, 255, 255)
-		name.Font = Enum.Font.GothamBold
-		name.TextSize = 16
-		name.Parent = frame
-	end
-
-	-- right: what each upgrade costs
-	local right = Instance.new("Frame")
-	right.AnchorPoint = Vector2.new(1, 0)
-	right.Position = UDim2.new(1, -16, 0, 96)
-	right.Size = UDim2.fromOffset(240, 470)
-	right.BackgroundTransparency = 1
-	right.Parent = gui
-	local rightList = Instance.new("UIListLayout")
-	rightList.Padding = UDim.new(0, 10)
-	rightList.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	rightList.SortOrder = Enum.SortOrder.LayoutOrder
-	rightList.Parent = right
-
-	local buys = {
-		{ "Price Up", "+20%", PRICE_COST, Color3.fromRGB(255, 176, 46) },
-		{ "Extra Till", "", TILL_COST, Color3.fromRGB(78, 196, 106) },
-		{ "Parking", "", PARKING_COST, Color3.fromRGB(74, 157, 240) },
-		{ "Bakery", "", BAKERY_COST, Color3.fromRGB(176, 110, 240) },
-		{ "2nd Floor", "", FLOOR_COST, Color3.fromRGB(240, 101, 74) },
-	}
-	for index, info in ipairs(buys) do
-		local frame = Instance.new("Frame")
-		frame.LayoutOrder = index
-		frame.Size = UDim2.fromOffset(236, 62)
-		frame.BackgroundColor3 = info[4]
-		frame.BorderSizePixel = 0
-		frame.Parent = right
-		round(frame, 14)
-		outline(frame, COL.ink, 4)
-		local name = Instance.new("TextLabel")
-		name.Size = UDim2.new(1, -104, 1, 0)
-		name.Position = UDim2.fromOffset(12, 0)
-		name.BackgroundTransparency = 1
-		name.Text = info[1]
-		name.TextColor3 = Color3.fromRGB(255, 255, 255)
-		name.Font = Enum.Font.GothamBlack
-		name.TextSize = 18
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.Parent = frame
-		local priceBox = Instance.new("Frame")
-		priceBox.Position = UDim2.new(1, -96, 0, 12)
-		priceBox.Size = UDim2.fromOffset(84, 38)
-		priceBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		priceBox.BorderSizePixel = 0
-		priceBox.Parent = frame
-		round(priceBox, 10)
-		local coin = Instance.new("Frame")
-		coin.Position = UDim2.fromOffset(6, 9)
-		coin.Size = UDim2.fromOffset(20, 20)
-		coin.BackgroundColor3 = COL.green
-		coin.BorderSizePixel = 0
-		coin.Parent = priceBox
-		round(coin, 10)
-		outline(coin, Color3.fromRGB(31, 122, 53), 3)
-		local price = Instance.new("TextLabel")
-		price.Size = UDim2.new(1, -34, 1, 0)
-		price.Position = UDim2.fromOffset(30, 0)
-		price.BackgroundTransparency = 1
-		price.Text = comma(info[3])
-		price.TextColor3 = COL.ink
-		price.Font = Enum.Font.GothamBlack
-		price.TextSize = 18
-		price.TextXAlignment = Enum.TextXAlignment.Left
-		price.Parent = priceBox
-	end
 
 	-- bottom: the richest line
 	local richest = Instance.new("Frame")
 	richest.AnchorPoint = Vector2.new(0.5, 1)
-	richest.Position = UDim2.new(0.5, 0, 1, -14)
-	richest.Size = UDim2.fromOffset(540, 46)
+	richest.Position = UDim2.new(0.5, 0, 1, -10)
+	richest.Size = UDim2.fromOffset(430, 36)
 	richest.BackgroundColor3 = Color3.fromRGB(24, 24, 40)
 	richest.BackgroundTransparency = 0.08
 	richest.BorderSizePixel = 0
@@ -852,7 +759,7 @@ local function buildHud(player)
 	richestLabel.Text = "The Richest is nobody yet"
 	richestLabel.TextColor3 = Color3.fromRGB(255, 232, 154)
 	richestLabel.Font = Enum.Font.GothamBlack
-	richestLabel.TextSize = 20
+	richestLabel.TextSize = 15
 	richestLabel.Parent = richest
 
 	local popups = Instance.new("Frame")
@@ -871,6 +778,37 @@ local function buildHud(player)
 	}
 end
 
+local usedSlots = {}
+
+local function takeSlot()
+	local slot = 1
+	while usedSlots[slot] do
+		slot = slot + 1
+	end
+	usedSlots[slot] = true
+	return slot
+end
+
+local function plotOfPlayer(player)
+	for _, plot in ipairs(plots) do
+		if plot.assigned == player.UserId then
+			return plot
+		end
+	end
+	return nil
+end
+
+local function removePlot(plot)
+	for i, other in ipairs(plots) do
+		if other == plot then
+			table.remove(plots, i)
+			break
+		end
+	end
+	usedSlots[plot.slot] = nil
+	plot.model:Destroy()
+end
+
 local function onPlayerAdded(player)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
@@ -882,6 +820,22 @@ local function onPlayerAdded(player)
 	cash.Parent = leaderstats
 
 	buildHud(player)
+
+	-- every player gets a private plot of their own, far from everyone else's
+	local plot = buildPlot(takeSlot())
+	plot.assigned = player.UserId
+	plot.ownerName = player.DisplayName
+
+	local function placeCharacter(character)
+		local root = character:WaitForChild("HumanoidRootPart", 10)
+		if root then
+			root.CFrame = CFrame.new(plot.originX, 4, 42)
+		end
+	end
+	player.CharacterAdded:Connect(placeCharacter)
+	if player.Character then
+		task.spawn(placeCharacter, player.Character)
+	end
 
 	task.spawn(function()
 		cash.Value = loadCash(player)
@@ -899,7 +853,14 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in ipairs(Players:GetPlayers()) do
 	task.spawn(onPlayerAdded, player)
 end
-Players.PlayerRemoving:Connect(saveCash)
+Players.PlayerRemoving:Connect(function(player)
+	saveCash(player)
+	local plot = plotOfPlayer(player)
+	if plot then
+		removePlot(plot)
+	end
+	huds[player] = nil
+end)
 game:BindToClose(function()
 	for _, player in ipairs(Players:GetPlayers()) do
 		saveCash(player)
@@ -1234,55 +1195,6 @@ end)
 -- ===========================================================
 -- 10. Leaderboard board and the Richest line
 -- ===========================================================
-local board = Instance.new("Model")
-board.Name = "Leaderboard"
-board.Parent = store
-
-local boardPart = part(board, "Board", Vector3.new(30, 16, 0.8), CFrame.new(0, 10, 50), COL.paper)
-part(board, "BoardTop", Vector3.new(30, 3.2, 1), CFrame.new(0, 17, 50), COL.awning)
-part(board, "LegLeft", Vector3.new(1.4, 18, 1.4), CFrame.new(-13, 9, 50), COL.ink)
-part(board, "LegRight", Vector3.new(1.4, 18, 1.4), CFrame.new(13, 9, 50), COL.ink)
-
-local boardGui = Instance.new("SurfaceGui")
-boardGui.Face = Enum.NormalId.Back
-boardGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-boardGui.PixelsPerStud = 26
-boardGui.Adornee = boardPart
-boardGui.Parent = boardPart
-
-local boardTitle = Instance.new("TextLabel")
-boardTitle.Size = UDim2.new(1, 0, 0.18, 0)
-boardTitle.Position = UDim2.fromScale(0, 0.03)
-boardTitle.BackgroundTransparency = 1
-boardTitle.Text = "RICHEST OWNERS"
-boardTitle.TextColor3 = COL.ink
-boardTitle.Font = Enum.Font.GothamBlack
-boardTitle.TextScaled = true
-boardTitle.Parent = boardGui
-
-local boardList = Instance.new("TextLabel")
-boardList.Size = UDim2.new(1, -40, 0.6, 0)
-boardList.Position = UDim2.fromScale(0, 0.24)
-boardList.BackgroundTransparency = 1
-boardList.Text = "Waiting for the first shop..."
-boardList.TextColor3 = COL.ink
-boardList.Font = Enum.Font.GothamBold
-boardList.TextSize = 28
-boardList.TextXAlignment = Enum.TextXAlignment.Left
-boardList.TextYAlignment = Enum.TextYAlignment.Top
-boardList.Parent = boardGui
-
-local boardBest = Instance.new("TextLabel")
-boardBest.Size = UDim2.new(1, -40, 0.14, 0)
-boardBest.Position = UDim2.fromScale(0, 0.86)
-boardBest.BackgroundTransparency = 1
-boardBest.Text = "No stores claimed yet"
-boardBest.TextColor3 = Color3.fromRGB(31, 122, 53)
-boardBest.Font = Enum.Font.GothamBlack
-boardBest.TextSize = 24
-boardBest.TextXAlignment = Enum.TextXAlignment.Left
-boardBest.Parent = boardGui
-
 local function refreshBoard()
 	local owners = {}
 	for _, player in ipairs(Players:GetPlayers()) do
@@ -1297,7 +1209,7 @@ local function refreshBoard()
 	for i = 1, math.min(5, #owners) do
 		lines[#lines + 1] = string.format("%d.  %s   Rs %s", i, owners[i].name, comma(owners[i].cash))
 	end
-	boardList.Text = (#lines > 0) and table.concat(lines, "\n") or "Waiting for the first shop..."
+	local listText = (#lines > 0) and table.concat(lines, "\n") or "Waiting for the first shop..."
 
 	local richest = owners[1]
 	local richestText = (richest and richest.name ~= "") and
@@ -1310,10 +1222,12 @@ local function refreshBoard()
 			bestPlot, bestSales = plot, plot.sales
 		end
 	end
-	if bestPlot then
-		boardBest.Text = string.format("Best store: %s  -  Rs %s sold", bestPlot.ownerName, comma(bestSales))
-	else
-		boardBest.Text = "No stores claimed yet"
+	local bestText = bestPlot and string.format("Best store: %s  -  Rs %s sold", bestPlot.ownerName, comma(bestSales)) or "No stores claimed yet"
+
+	for _, plot in ipairs(plots) do
+		if plot.boardText then
+			plot.boardText.Text = "RICHEST OWNERS\n\n" .. listText .. "\n\n" .. bestText
+		end
 	end
 
 	for player, hud in pairs(huds) do
@@ -1335,4 +1249,4 @@ task.spawn(function()
 	end
 end)
 
-print("[Supermarket Empire] ready - " .. PLOT_COUNT .. " plots, " .. (#plots[1].shelves) .. " shelves each.")
+print("[Supermarket Empire] ready - a private store is built for every player as they join.")
